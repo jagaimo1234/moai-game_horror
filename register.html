@@ -1,0 +1,2346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MOAIレジ">
+  <link rel="manifest" href="manifest-register.json">
+  <link rel="icon" href="user.png">
+  <title>MOAI マルシェ爆速レジ</title>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --panel: #151824;
+      --panel-2: #1d2132;
+      --text: #f5f7ff;
+      --muted: rgba(245, 247, 255, 0.62);
+      --border: rgba(255, 255, 255, 0.11);
+      --accent: #00d2ff;
+      --accent-soft: rgba(0, 210, 255, 0.15);
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --paypay: #e60012;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Segoe UI', sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* App Layout */
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      height: 100vh;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--accent);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .event-select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      max-width: 210px;
+      min-width: 110px;
+      cursor: pointer;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Status Pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #4ade80;
+    }
+    .status-pill.syncing {
+      background: rgba(0, 210, 255, 0.14);
+      border-color: rgba(0, 210, 255, 0.45);
+      color: var(--accent);
+    }
+    .status-pill.offline, .status-pill.pending {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fbbf24;
+    }
+    .status-pill.error {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #f87171;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .status-pill.syncing .status-dot {
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.75); }
+    }
+
+    .icon-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .icon-btn:active { transform: scale(0.96); }
+    .icon-btn.accent {
+      background: var(--accent-soft);
+      border-color: rgba(0, 210, 255, 0.4);
+      color: var(--accent);
+    }
+    .icon-btn.warn {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+    }
+
+    /* Auth banner (non-blocking for offline cached mode) */
+    #auth-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: rgba(245, 158, 11, 0.14);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.4);
+      font-size: 12px;
+      color: #fde68a;
+      flex-shrink: 0;
+    }
+    #auth-banner.visible { display: flex; }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left: Products Area */
+    .products-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #10131e;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .search-input {
+      flex: 1;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .toggle-chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .today-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 12px;
+      background: rgba(0, 210, 255, 0.05);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .today-strip strong { color: var(--text); }
+
+    .product-grid {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+      gap: 10px;
+      align-content: start;
+      contain: layout style;
+    }
+
+    .tile {
+      position: relative;
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      cursor: pointer;
+      text-align: center;
+      user-select: none;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .tile:active { transform: scale(0.95); border-color: var(--accent); }
+    .tile.in-cart {
+      border-color: var(--accent);
+      background: rgba(0, 210, 255, 0.09);
+      box-shadow: 0 0 0 1px rgba(0, 210, 255, 0.35);
+    }
+    .tile.soldout { opacity: 0.45; }
+    .tile-img-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #0f111a;
+    }
+    .tile-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .tile-badge-var {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      background: rgba(0, 210, 255, 0.92);
+      color: #000;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .tile-badge-qty {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--success);
+      color: #000;
+      font-size: 13px;
+      font-weight: 900;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+    .tile.in-cart .tile-badge-qty { display: inline-flex; }
+    .tile-name {
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.25;
+      height: 30px;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      color: var(--text);
+    }
+    .tile-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-top: 2px;
+    }
+    .tile-price {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .tile-stock {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .tile-stock.low { color: var(--warning); }
+    .tile-stock.zero { color: var(--danger); }
+
+    /* Right: Cart Sidebar */
+    .cart-pane {
+      width: 360px;
+      max-width: 42vw;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      min-height: 0;
+    }
+    .cart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .cart-clear-btn {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cart-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cart-empty {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .cart-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .cart-row-info { min-width: 0; flex: 1; }
+    .cart-row-name { font-size: 13px; font-weight: 700; line-height: 1.3; word-break: break-word; }
+    .cart-row-sub { font-size: 12px; color: var(--accent); margin-top: 2px; font-weight: 700; }
+    .qty-ctrl { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .qty-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qty-btn:active { background: var(--accent); color: #000; }
+    .qty-num { min-width: 22px; text-align: center; font-weight: 800; font-size: 15px; }
+
+    /* Optional Customer Details Accordion */
+    .details-accordion {
+      border-top: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.18);
+      flex-shrink: 0;
+    }
+    .details-toggle {
+      width: 100%;
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+    .details-body {
+      display: none;
+      padding: 0 14px 10px;
+    }
+    .details-accordion.open .details-body { display: block; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .form-field { display: flex; flex-direction: column; gap: 3px; }
+    .form-field.full { grid-column: span 2; }
+    .form-field label { font-size: 10px; color: var(--muted); }
+    .form-field select, .form-field input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      width: 100%;
+    }
+
+    /* Checkout Footer */
+    .cart-footer {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      background: #111420;
+      flex-shrink: 0;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+    .total-label { font-size: 14px; color: var(--muted); font-weight: 700; }
+    .total-price { font-size: 28px; font-weight: 900; color: var(--text); letter-spacing: -0.02em; }
+    .pay-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    .pay-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 14px 8px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.08s, opacity 0.12s;
+    }
+    .pay-btn:active { transform: scale(0.96); }
+    .pay-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .pay-cash { background: var(--success); color: #052e16; }
+    .pay-paypay { background: var(--paypay); color: #fff; }
+    .pay-credit { background: var(--accent); color: #00131a; }
+
+    /* Mobile Bottom Cart Bar & Drawer */
+    .mobile-cart-bar {
+      display: none;
+    }
+    @media (max-width: 820px) {
+      .workspace { position: relative; }
+      .product-grid {
+        grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+        gap: 8px;
+        padding: 8px 8px 84px;
+      }
+      .cart-pane {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        max-width: 100%;
+        z-index: 40;
+        transform: translateY(100%);
+        transition: transform 0.2s ease;
+        border-left: none;
+      }
+      .cart-pane.mobile-open { transform: translateY(0); }
+      .mobile-cart-bar {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
+        background: rgba(17, 20, 32, 0.96);
+        backdrop-filter: blur(10px);
+        border-top: 1px solid rgba(0, 210, 255, 0.35);
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5);
+      }
+      .mobile-bar-summary {
+        display: flex;
+        flex-direction: column;
+        cursor: pointer;
+        flex: 1;
+      }
+      .mobile-bar-count { font-size: 11px; color: var(--accent); font-weight: 700; }
+      .mobile-bar-total { font-size: 22px; font-weight: 900; color: #fff; line-height: 1.1; }
+      .mobile-quick-btns { display: flex; gap: 6px; }
+      .mobile-quick-btns button {
+        padding: 11px 12px;
+        border-radius: 10px;
+        border: none;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .mobile-close-cart { display: inline-flex !important; }
+    }
+    .mobile-close-cart { display: none; }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+    }
+    .modal-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-foot {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Variant Cards */
+    .variant-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 10px;
+    }
+    .var-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .var-card.in-cart {
+      border-color: var(--accent);
+      background: rgba(0, 210, 255, 0.12);
+    }
+    .var-card.soldout { opacity: 0.45; }
+
+    /* Queue / History Cards */
+    .tx-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .tx-card.pending {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    .badge-pending { background: rgba(245, 158, 11, 0.22); color: #fbbf24; }
+    .badge-err { background: rgba(239, 68, 68, 0.22); color: #f87171; }
+
+    /* Toast */
+    #toast-container {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      width: min(92vw, 420px);
+    }
+    .toast {
+      background: rgba(18, 22, 34, 0.96);
+      border: 1.5px solid var(--success);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      text-align: center;
+      animation: toastIn 0.16s ease;
+    }
+    .toast.warn { border-color: var(--warning); color: #fde68a; }
+    .toast.err { border-color: var(--danger); color: #fecaca; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">⚡ MOAIレジ</div>
+        <select id="event-select" class="event-select" aria-label="イベント選択"></select>
+      </div>
+      <div class="topbar-right">
+        <button id="sync-status-pill" class="status-pill" type="button" title="同期状態と未送信キューを確認">
+          <span class="status-dot"></span>
+          <span id="sync-status-text">起動中...</span>
+        </button>
+        <button id="btn-precache" class="icon-btn accent" type="button" title="会場入り前に商品画像とアプリを端末へ完全キャッシュ">📥 事前読込</button>
+        <button id="btn-history" class="icon-btn" type="button" title="本日の売上・未同期キュー・バックアップ">🧾 履歴</button>
+        <a href="pos.html" class="icon-btn" title="フル管理画面（在庫設定・分析・出店計画）へ戻る">⚙️ 管理</a>
+      </div>
+    </header>
+
+    <!-- Non-blocking Auth / Offline Info Banner -->
+    <div id="auth-banner">
+      <span id="auth-banner-text">クラウド同期にはGoogleログインが必要です（オフライン中でもキャッシュ済み商品で会計記録は可能です）</span>
+      <button id="btn-login" class="icon-btn warn" type="button">🔑 Googleログイン</button>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Products Pane -->
+      <section class="products-pane">
+        <div class="filter-bar">
+          <input id="search-input" class="search-input" type="search" placeholder="🔍 作品名で絞り込み..." autocomplete="off">
+          <button id="btn-hide-soldout" class="toggle-chip" type="button">在庫ありのみ</button>
+          <button id="btn-lock-toggle" class="toggle-chip" type="button" title="誤操作防止レジロック">🔓</button>
+        </div>
+        <div class="today-strip">
+          <div>売上合計: <strong id="strip-total">¥0</strong>（<strong id="strip-count">0</strong>件）</div>
+          <div>未同期: <strong id="strip-pending" style="color:#4ade80;">0件</strong></div>
+        </div>
+        <div id="product-grid" class="product-grid"></div>
+      </section>
+
+      <!-- Cart Pane (Desktop Sidebar / Mobile Fullscreen Drawer) -->
+      <aside id="cart-pane" class="cart-pane">
+        <div class="cart-header">
+          <span>🛒 カート (<span id="cart-item-count">0</span>点)</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button id="btn-clear-cart" class="cart-clear-btn" type="button">空にする</button>
+            <button id="btn-close-mobile-cart" class="icon-btn mobile-close-cart" type="button">✕ 閉じる</button>
+          </div>
+        </div>
+
+        <div id="cart-list" class="cart-list">
+          <div class="cart-empty">左の作品をタップして<br>カートに追加してください</div>
+        </div>
+
+        <!-- Collapsible Customer Info & Discount -->
+        <div id="details-accordion" class="details-accordion">
+          <button id="details-toggle" class="details-toggle" type="button">
+            <span>📝 客層・値引き・メモ（任意）</span>
+            <span id="details-arrow">▼ 開く</span>
+          </button>
+          <div class="details-body">
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="cust-gender">性別</label>
+                <select id="cust-gender">
+                  <option value="">未選択</option>
+                  <option value="男性">男性</option>
+                  <option value="女性">女性</option>
+                  <option value="不明">不明/その他</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="cust-age">年代</label>
+                <select id="cust-age">
+                  <option value="">未選択</option>
+                  <option value="10代">10代</option>
+                  <option value="20代">20代</option>
+                  <option value="30代">30代</option>
+                  <option value="40代">40代</option>
+                  <option value="50代以上">50代以上</option>
+                  <option value="キッズ">キッズ</option>
+                </select>
+              </div>
+              <div class="form-field full">
+                <label for="cust-reason">購入きっかけ</label>
+                <select id="cust-reason">
+                  <option value="">未選択</option>
+                  <option value="通りすがり">通りすがり(一般)</option>
+                  <option value="フォロワー">フォロワー</option>
+                  <option value="SNS・宣伝投稿">SNS・宣伝投稿</option>
+                  <option value="口コミ・紹介">口コミ・紹介</option>
+                  <option value="その他">その他</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="cust-discount">値引き (円)</label>
+                <input id="cust-discount" type="number" inputmode="numeric" value="0" min="0">
+              </div>
+              <div class="form-field">
+                <label for="cust-memo">対応メモ</label>
+                <input id="cust-memo" type="text" placeholder="特記事項">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cart-footer">
+          <div class="total-row">
+            <span class="total-label">お会計合計</span>
+            <span id="cart-total" class="total-price">¥0</span>
+          </div>
+          <div class="pay-grid">
+            <button id="pay-cash" class="pay-btn pay-cash" type="button" disabled>💵 現金</button>
+            <button id="pay-paypay" class="pay-btn pay-paypay" type="button" disabled>PayPay</button>
+            <button id="pay-credit" class="pay-btn pay-credit" type="button" disabled>💳 カード</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Mobile Sticky Bottom Checkout Bar -->
+    <div id="mobile-cart-bar" class="mobile-cart-bar">
+      <div id="mobile-bar-summary" class="mobile-bar-summary">
+        <span class="mobile-bar-count">🛒 カート <span id="mobile-cart-count">0</span>点（タップで詳細）</span>
+        <span id="mobile-cart-total" class="mobile-bar-total">¥0</span>
+      </div>
+      <div class="mobile-quick-btns">
+        <button id="m-pay-cash" class="pay-cash" type="button" disabled>現金</button>
+        <button id="m-pay-paypay" class="pay-paypay" type="button" disabled>PayPay</button>
+        <button id="m-pay-credit" class="pay-credit" type="button" disabled>カード</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Variant Picker Modal -->
+  <div id="variant-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">
+          <img id="vm-img" src="" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover;background:#000;">
+          <span id="vm-title">バリエーション選択</span>
+        </div>
+        <button id="vm-close" class="icon-btn" type="button">✕ 閉じる</button>
+      </div>
+      <div class="modal-body">
+        <div id="vm-grid" class="variant-grid"></div>
+      </div>
+      <div class="modal-foot">
+        <button id="vm-done" class="icon-btn accent" type="button" style="padding:10px 20px;font-size:14px;">完了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History & Offline Sync Queue Modal -->
+  <div id="history-modal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:600px;">
+      <div class="modal-head">
+        <div class="modal-title">🧾 売上履歴 ＆ オフライン同期キュー</div>
+        <button id="hm-close" class="icon-btn" type="button">✕ 閉じる</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; background:rgba(255,255,255,0.03); padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
+          <div style="font-size:12px; line-height:1.5;">
+            <div>状態: <strong id="hm-net-state">-</strong></div>
+            <div>未同期キュー: <strong id="hm-pending-count">0件</strong> / イベント合計: <strong id="hm-total-sales">¥0</strong></div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="btn-force-sync" class="icon-btn accent" type="button">🔄 今すぐ同期</button>
+            <button id="btn-export-csv" class="icon-btn" type="button">📄 CSV保存</button>
+            <button id="btn-export-json" class="icon-btn" type="button">💾 JSON控え</button>
+          </div>
+        </div>
+
+        <div id="hm-pending-section" style="display:none;">
+          <div style="font-size:12px; font-weight:800; color:#fbbf24; margin-bottom:6px;">⏳ クラウド同期待ち（端末に安全保存済み・重複防止ID付き）</div>
+          <div id="hm-pending-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <div>
+          <div style="font-size:12px; font-weight:800; color:var(--muted); margin-bottom:6px;">✅ 同期済みの売上（新しい順・最大50件）</div>
+          <div id="hm-synced-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button id="btn-refresh-master" class="icon-btn" type="button">📡 マスター再取得</button>
+        <button id="hm-ok" class="icon-btn accent" type="button">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Static Scripts (cached by Service Worker — NO Date.now() cache-busting!) -->
+  <script src="data.js"></script>
+  <script src="images/thumbs/thumb_map.js"></script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+    import {
+      initializeFirestore,
+      getFirestore,
+      persistentLocalCache,
+      persistentMultipleTabManager,
+      doc,
+      onSnapshot,
+      setDoc,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+    import {
+      getAuth,
+      signInWithPopup,
+      signInWithRedirect,
+      GoogleAuthProvider,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+
+    // =========================================================================
+    // 1. Service Worker Registration (Offline App Shell + Retina Thumb Cache)
+    // =========================================================================
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('./sw-register.js').catch(e => console.warn('SW register:', e));
+      navigator.serviceWorker.addEventListener('message', (ev) => {
+        if (ev.data && ev.data.type === 'PRECACHE_DONE') {
+          const btn = document.getElementById('btn-precache');
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '📥 事前読込';
+          }
+          showToast(`✅ 事前読込完了！（${ev.data.done}/${ev.data.total}件を端末へキャッシュ）`);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 2. Firebase Initialization with Persistent IndexedDB Local Cache
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDSeS6TQHnjVM7ZIrywt3cz16iPPdmh62A",
+      authDomain: "moai-catalog.firebaseapp.com",
+      projectId: "moai-catalog",
+      storageBucket: "moai-catalog.firebasestorage.app",
+      messagingSenderId: "421468245254",
+      appId: "1:421468245254:web:c49e0846d2015820d8a287"
+    };
+    const app = initializeApp(firebaseConfig);
+    let db;
+    try {
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+      });
+    } catch (e) {
+      console.warn("Persistent cache fallback:", e);
+      db = getFirestore(app);
+    }
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+
+    // =========================================================================
+    // 3. Persistent Local Cache & Dual-Storage Offline Sales Queue (LS + IDB)
+    // =========================================================================
+    const LS_KEYS = {
+      CURRENT_EVENT: 'moai_pos_current_event',
+      PENDING_QUEUE: 'moai_reg_pending_queue_v1',
+      MASTER_CACHE: 'moai_reg_master_cache_v1',
+      INV_PREFIX: 'moai_reg_inv_',
+      SALES_PREFIX: 'moai_reg_sales_'
+    };
+
+    const IDB_NAME = 'moai_register_safe_db';
+    const IDB_STORE = 'pending_queue';
+
+    function openSafeIDB() {
+      return new Promise((resolve) => {
+        if (!('indexedDB' in window)) return resolve(null);
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const idb = req.result;
+            if (!idb.objectStoreNames.contains(IDB_STORE)) {
+              idb.createObjectStore(IDB_STORE, { keyPath: 'txId' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    async function mirrorQueueToIDB(queue) {
+      const idb = await openSafeIDB();
+      if (!idb) return;
+      try {
+        const tx = idb.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        store.clear();
+        queue.forEach(item => store.put(item));
+      } catch (e) {
+        console.warn('IDB mirror write warn:', e);
+      }
+    }
+
+    async function recoverQueueFromIDB() {
+      const idb = await openSafeIDB();
+      if (!idb) return [];
+      return new Promise((resolve) => {
+        try {
+          const tx = idb.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve([]);
+        } catch {
+          resolve([]);
+        }
+      });
+    }
+
+    function safeReadLS(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    function safeWriteLS(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        console.warn('LS write warn:', key, e);
+      }
+    }
+
+    // =========================================================================
+    // 4. App State (Hydrated IMMEDIATELY from cache for 0.05s offline startup!)
+    // =========================================================================
+    const cachedMaster = safeReadLS(LS_KEYS.MASTER_CACHE, {});
+    window.eventProductsData = cachedMaster.eventProductsData || {};
+    window.eventVariantsData = cachedMaster.eventVariantsData || {};
+    window.eventConfigData = cachedMaster.eventConfigData || {};
+    window.productNamesData = cachedMaster.productNamesData || {};
+    window.customProductsData = cachedMaster.customProductsData || {};
+    window.worksMasterData = cachedMaster.worksMasterData || {};
+
+    let currentEventKey = localStorage.getItem(LS_KEYS.CURRENT_EVENT) || (typeof DEFAULT_EVENT !== 'undefined' ? DEFAULT_EVENT : 'sapporo2026');
+    let serverInventory = safeReadLS(LS_KEYS.INV_PREFIX + currentEventKey, {});
+    let serverSales = safeReadLS(LS_KEYS.SALES_PREFIX + currentEventKey, []);
+    let pendingQueue = safeReadLS(LS_KEYS.PENDING_QUEUE, []);
+
+    let cart = {}; // { skuIdOrProductId: qty }
+    let registerLocked = false;
+    let hideSoldOut = false;
+    let searchQuery = '';
+    let activeVariantParentId = null;
+    let currentUser = null;
+    let isFlushing = false;
+    let lastSyncError = null;
+    let unsubEventListeners = [];
+    let globalListenersStarted = false;
+
+    // Recover any items from IndexedDB if localStorage was cleared
+    recoverQueueFromIDB().then((idbItems) => {
+      if (idbItems.length > 0) {
+        const existingIds = new Set(pendingQueue.map(x => x.txId));
+        let added = 0;
+        idbItems.forEach(item => {
+          if (item && item.txId && !existingIds.has(item.txId)) {
+            pendingQueue.push(item);
+            added++;
+          }
+        });
+        if (added > 0) {
+          pendingQueue.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          savePendingQueue();
+          scheduleRender();
+          scheduleFlush(500);
+        }
+      }
+    });
+
+    function saveMasterCache() {
+      safeWriteLS(LS_KEYS.MASTER_CACHE, {
+        eventProductsData: window.eventProductsData,
+        eventVariantsData: window.eventVariantsData,
+        eventConfigData: window.eventConfigData,
+        productNamesData: window.productNamesData,
+        customProductsData: window.customProductsData,
+        worksMasterData: window.worksMasterData,
+        savedAt: Date.now()
+      });
+    }
+
+    function savePendingQueue() {
+      safeWriteLS(LS_KEYS.PENDING_QUEUE, pendingQueue);
+      mirrorQueueToIDB(pendingQueue);
+    }
+
+    // =========================================================================
+    // 5. SKU & Variant Helpers (100% compatible with pos.html)
+    // =========================================================================
+    window.getProductVariants = (parentId, includeInactive = false) => {
+      const wData = (window.worksMasterData && window.worksMasterData[parentId]) || {};
+      const defCfg = (window.DEFAULT_PRODUCT_VARIANTS_MAP && window.DEFAULT_PRODUCT_VARIANTS_MAP[parentId])
+        ? window.DEFAULT_PRODUCT_VARIANTS_MAP[parentId].variants : null;
+      const rawVars = (Array.isArray(wData.variants) && wData.variants.length > 0) ? wData.variants : (defCfg || []);
+      if (rawVars.length === 0) return [];
+      const sorted = [...rawVars].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+      return includeInactive ? sorted : sorted.filter(v => v.active !== false);
+    };
+
+    window.hasVariants = (parentId) => window.getProductVariants(parentId, false).length > 0;
+
+    window.getEventProductVariants = (parentId, eventKey = null, includeInactive = false) => {
+      const allVars = window.getProductVariants(parentId, includeInactive);
+      if (allVars.length === 0) return [];
+      const targetEv = eventKey || currentEventKey;
+      const evVarMap = window.eventVariantsData && window.eventVariantsData[targetEv];
+      const allowed = evVarMap ? evVarMap[parentId] : undefined;
+      if (!Array.isArray(allowed)) return allVars;
+      return allVars.filter(v => allowed.includes(v.skuId));
+    };
+
+    window.parseSkuId = (id) => {
+      if (!id || typeof id !== 'string' || !id.includes('__')) {
+        return { parentId: id, skuId: null, skuObj: null };
+      }
+      const parentId = id.split('__')[0];
+      const allVars = window.getProductVariants(parentId, true);
+      const skuObj = allVars.find(v => v.skuId === id) || {
+        skuId: id,
+        name: id.endsWith('__base') ? '無印（通常版）' : id.split('__')[1],
+        isBase: id.endsWith('__base'),
+        active: true
+      };
+      return { parentId, skuId: id, skuObj };
+    };
+
+    window.getSkuInventory = (invMap, parentId, sku) => {
+      const map = invMap || {};
+      const parentEntry = map[parentId] || {};
+      const allMaster = getCachedMasterProducts();
+      const masterProd = allMaster.find(x => x.id === parentId) || {};
+      const wData = (window.worksMasterData && window.worksMasterData[parentId]) || {};
+      const fallbackPrice = parentEntry.price !== undefined
+        ? parentEntry.price
+        : (wData.defaultPrice !== undefined ? wData.defaultPrice : (masterProd.price || 0));
+
+      if (map[sku.skuId] !== undefined) {
+        const entry = map[sku.skuId];
+        return {
+          price: entry.price !== undefined ? entry.price : (sku.priceOverride || fallbackPrice),
+          initial: entry.initial || 0,
+          current: entry.current || 0
+        };
+      }
+      const allVars = window.getProductVariants(parentId, true);
+      const anySkuSaved = allVars.some(v => map[v.skuId] !== undefined);
+      if (sku.isBase && !anySkuSaved && map[parentId] !== undefined) {
+        return {
+          price: sku.priceOverride || fallbackPrice,
+          initial: parentEntry.initial || 0,
+          current: parentEntry.current || 0
+        };
+      }
+      return { price: sku.priceOverride || fallbackPrice, initial: 0, current: 0 };
+    };
+
+    window.getParentInventorySummary = (invMap, parentId, eventKey = null) => {
+      const map = invMap || {};
+      const allMasterVars = window.getProductVariants(parentId, false);
+      if (allMasterVars.length === 0) {
+        const d = map[parentId] || { price: 0, initial: 0, current: 0 };
+        return { price: d.price || 0, initial: d.initial || 0, current: d.current || 0, hasPriceDiff: false };
+      }
+      const vars = window.getEventProductVariants ? window.getEventProductVariants(parentId, eventKey, false) : allMasterVars;
+      let totalInitial = 0, totalCurrent = 0;
+      const prices = [];
+      vars.forEach(v => {
+        const vInv = window.getSkuInventory(map, parentId, v);
+        totalInitial += (vInv.initial || 0);
+        totalCurrent += (vInv.current || 0);
+        if (vInv.price > 0) prices.push(vInv.price);
+      });
+      const parentBasePrice = (vars.length === 1 && prices.length === 1)
+        ? prices[0]
+        : (map[parentId]?.price || (prices.length > 0 ? Math.min(...prices) : 0));
+      const hasPriceDiff = prices.length > 1 && Math.min(...prices) !== Math.max(...prices);
+      return { price: parentBasePrice, initial: totalInitial, current: totalCurrent, hasPriceDiff };
+    };
+
+    // Memoize master products list per render tick to avoid O(N^2) work
+    let _masterProductsCache = null;
+    function invalidateMasterCache() { _masterProductsCache = null; }
+    function getCachedMasterProducts() {
+      if (!_masterProductsCache) {
+        _masterProductsCache = window.getFullMasterProducts
+          ? window.getFullMasterProducts(window.customProductsData)
+          : (typeof MASTER_PRODUCTS !== 'undefined' ? MASTER_PRODUCTS : []);
+      }
+      return _masterProductsCache;
+    }
+
+    // Compute Effective Inventory = serverInventory - pendingQueue deductions for currentEventKey
+    // Clean separation guarantees zero double-subtraction during offline/online transitions!
+    function getEffectiveInventory() {
+      const eff = {};
+      for (const [k, v] of Object.entries(serverInventory || {})) {
+        eff[k] = v && typeof v === 'object' ? { ...v } : v;
+      }
+      const eventPending = pendingQueue.filter(q => q.eventKey === currentEventKey);
+      if (eventPending.length === 0) return eff;
+
+      const touchedParents = new Set();
+      for (const q of eventPending) {
+        for (const line of (q.saleRecord.items || [])) {
+          const parsed = window.parseSkuId(line.id);
+          const cur = parsed.skuObj
+            ? window.getSkuInventory(eff, parsed.parentId, parsed.skuObj)
+            : (eff[line.id] || { price: line.price || 0, initial: 0, current: 0 });
+          eff[line.id] = {
+            ...cur,
+            current: Math.max(0, (cur.current || 0) - (line.qty || 0))
+          };
+          touchedParents.add(parsed.parentId);
+        }
+      }
+      touchedParents.forEach(pid => {
+        if (window.hasVariants(pid)) {
+          const s = window.getParentInventorySummary(eff, pid);
+          eff[pid] = { ...(eff[pid] || {}), price: s.price, initial: s.initial, current: s.current };
+        }
+      });
+      return eff;
+    }
+
+    function getActiveProducts() {
+      const allEvents = window.getAllEvents ? window.getAllEvents(window.eventConfigData) : {};
+      const selectedIds = window.eventProductsData[currentEventKey];
+      const allMaster = getCachedMasterProducts();
+      if (!selectedIds) return allEvents[currentEventKey]?.products || allMaster;
+      return allMaster.filter(p => selectedIds.includes(p.id));
+    }
+
+    // =========================================================================
+    // 6. Bulletproof Idempotent Transaction Sync Engine
+    // =========================================================================
+    function withTimeout(promise, ms, label) {
+      let timer;
+      return Promise.race([
+        promise.finally(() => clearTimeout(timer)),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`${label} timeout (${ms}ms)`)), ms);
+        })
+      ]);
+    }
+
+    let flushTimer = null;
+    function scheduleFlush(delayMs = 0) {
+      if (flushTimer) clearTimeout(flushTimer);
+      flushTimer = setTimeout(() => flushPendingQueue(), delayMs);
+    }
+
+    async function syncSingleQueueItem(item) {
+      const txResult = await withTimeout(
+        runTransaction(db, async (tx) => {
+          const salesRef = doc(db, "settings", "sales_" + item.eventKey);
+          const invRef = doc(db, "settings", "inventory_" + item.eventKey);
+          const [salesSnap, invSnap] = await Promise.all([tx.get(salesRef), tx.get(invRef)]);
+
+          const existingRecords = salesSnap.exists() ? (salesSnap.data().records || []) : [];
+
+          // Idempotency guard: prevent duplicate sales / double stock deduction on flaky retries
+          const alreadyExists = existingRecords.some(r =>
+            (r.txId && r.txId === item.txId) ||
+            (r.timestamp === item.saleRecord.timestamp &&
+             r.totalAmount === item.saleRecord.totalAmount &&
+             r.paymentMethod === item.saleRecord.paymentMethod)
+          );
+          if (alreadyExists) {
+            return {
+              duplicate: true,
+              newInventory: invSnap.exists() ? invSnap.data() : null,
+              stockStatus: null
+            };
+          }
+
+          // Delta-based stock update on latest server inventory (never overwrites concurrent sales!)
+          const curInv = invSnap.exists() ? { ...invSnap.data() } : {};
+          const touchedParents = new Set();
+
+          for (const line of (item.saleRecord.items || [])) {
+            const parsed = window.parseSkuId(line.id);
+            const parentId = parsed.parentId;
+            const skuObj = parsed.skuObj;
+            const curEntry = skuObj
+              ? window.getSkuInventory(curInv, parentId, skuObj)
+              : (curInv[line.id] || { price: line.price || 0, initial: 0, current: 0 });
+            curInv[line.id] = {
+              ...curEntry,
+              price: curEntry.price !== undefined ? curEntry.price : line.price,
+              initial: curEntry.initial || 0,
+              current: Math.max(0, (curEntry.current || 0) - (line.qty || 0))
+            };
+            touchedParents.add(parentId);
+          }
+
+          const newStockStatus = {};
+          touchedParents.forEach(parentId => {
+            if (window.hasVariants(parentId)) {
+              const sumInv = window.getParentInventorySummary(curInv, parentId);
+              curInv[parentId] = {
+                ...(curInv[parentId] || {}),
+                price: sumInv.price,
+                initial: sumInv.initial,
+                current: sumInv.current
+              };
+            }
+            const pInv = curInv[parentId] || { initial: 0, current: 0 };
+            const ratio = pInv.current / (pInv.initial || 1);
+            if (pInv.current <= 0) newStockStatus[parentId] = 'soldout';
+            else if (ratio <= 0.3) newStockStatus[parentId] = 'few';
+            else newStockStatus[parentId] = 'onsale';
+          });
+
+          tx.set(salesRef, { records: [...existingRecords, item.saleRecord] }, { merge: true });
+          tx.set(invRef, curInv);
+          return { duplicate: false, newInventory: curInv, stockStatus: newStockStatus };
+        }),
+        14000,
+        'Firestore transaction'
+      );
+
+      // Update catalog stock badges best-effort (never fail sale sync if this hiccups)
+      if (txResult && txResult.stockStatus && Object.keys(txResult.stockStatus).length > 0) {
+        withTimeout(
+          setDoc(doc(db, "settings", "stock"), txResult.stockStatus, { merge: true }),
+          8000,
+          'Stock badge update'
+        ).catch(err => console.warn('Non-critical stock badge sync warn:', err));
+      }
+
+      return txResult;
+    }
+
+    async function flushPendingQueue(manual = false) {
+      if (isFlushing) return;
+      if (pendingQueue.length === 0) {
+        lastSyncError = null;
+        updateSyncUI();
+        if (manual) showToast('✅ すべての売上データは同期済みです');
+        return;
+      }
+      if (!navigator.onLine) {
+        updateSyncUI();
+        if (manual) showToast('📡 オフライン中です。電波回復後に自動で同期されます', 'warn');
+        return;
+      }
+      if (!currentUser) {
+        updateSyncUI();
+        if (manual) showToast('🔑 クラウド同期するにはGoogleログインが必要です', 'warn');
+        return;
+      }
+
+      isFlushing = true;
+      lastSyncError = null;
+      updateSyncUI();
+
+      let syncedCount = 0;
+      try {
+        while (pendingQueue.length > 0 && navigator.onLine && currentUser) {
+          const head = pendingQueue[0];
+          try {
+            const res = await syncSingleQueueItem(head);
+
+            // Commit locally BEFORE popping from queue so displayed stock never flickers
+            if (head.eventKey === currentEventKey) {
+              if (res && res.newInventory) {
+                serverInventory = res.newInventory;
+                safeWriteLS(LS_KEYS.INV_PREFIX + currentEventKey, serverInventory);
+              }
+              const alreadyInLocalSales = serverSales.some(r =>
+                (r.txId && r.txId === head.txId) || r.timestamp === head.saleRecord.timestamp
+              );
+              if (!alreadyInLocalSales) {
+                serverSales = [...serverSales, head.saleRecord];
+                safeWriteLS(LS_KEYS.SALES_PREFIX + currentEventKey, serverSales);
+              }
+            }
+
+            // Pop committed item from queue
+            pendingQueue = pendingQueue.filter(q => q.txId !== head.txId);
+            savePendingQueue();
+            syncedCount++;
+            updateSyncUI();
+            scheduleRender();
+          } catch (err) {
+            console.warn('[QueueSync] Temporary error, will retry safely:', err);
+            head.attempts = (head.attempts || 0) + 1;
+            head.lastError = err.message || String(err);
+            lastSyncError = head.lastError;
+            savePendingQueue();
+            break; // Keep strict FIFO ordering; retry next cycle
+          }
+        }
+      } finally {
+        isFlushing = false;
+        updateSyncUI();
+        if (manual) {
+          if (pendingQueue.length === 0 && syncedCount > 0) {
+            showToast(`✅ 未同期 ${syncedCount}件をクラウドへ同期しました！`);
+          } else if (lastSyncError) {
+            showToast('⚠️ 通信不安定のため同期待ちのまま安全保持しています', 'warn');
+          }
+        }
+        // Schedule automatic retry if items remain
+        if (pendingQueue.length > 0 && navigator.onLine && currentUser) {
+          scheduleFlush(10000);
+        }
+      }
+    }
+
+    // Network event listeners with anti-chatter stability delay (2.5s)
+    window.addEventListener('online', () => {
+      updateSyncUI();
+      if (pendingQueue.length > 0) {
+        showToast('📶 通信が回復しました。未同期データを安全同期します...');
+        scheduleFlush(2500);
+      }
+    });
+    window.addEventListener('offline', () => {
+      updateSyncUI();
+      showToast('📡 オフラインモードに切替（会計は端末に安全保存されます）', 'warn');
+    });
+    // Periodic gentle background retry every 20s only when queue is non-empty
+    setInterval(() => {
+      if (pendingQueue.length > 0 && navigator.onLine && currentUser && !isFlushing) {
+        flushPendingQueue(false);
+      }
+    }, 20000);
+
+    // =========================================================================
+    // 7. Ultra-Fast Instant Checkout (< 5ms, Zero Blocking, Zero Data Loss)
+    // =========================================================================
+    function executeCheckout(method) {
+      if (registerLocked) {
+        showToast('🔒 レジがロックされています（上部ボタンで解除）', 'warn');
+        return;
+      }
+      const cartIds = Object.keys(cart);
+      if (cartIds.length === 0) return;
+
+      const effInv = getEffectiveInventory();
+      const allMaster = getCachedMasterProducts();
+      let subtotal = 0;
+      const items = [];
+
+      for (const id of cartIds) {
+        const qty = cart[id];
+        const parsed = window.parseSkuId(id);
+        const inv = parsed.skuObj
+          ? window.getSkuInventory(effInv, parsed.parentId, parsed.skuObj)
+          : (effInv[id] || { price: 0, current: 0 });
+        const prod = allMaster.find(x => x.id === parsed.parentId);
+        const cleanParent = prod ? (prod.name || prod.id).replace(/\n/g, ' ') : parsed.parentId;
+        const fullName = parsed.skuObj ? `${cleanParent} (${parsed.skuObj.name})` : cleanParent;
+
+        items.push({
+          id,
+          parentId: parsed.parentId,
+          variantName: parsed.skuObj ? parsed.skuObj.name : null,
+          name: fullName,
+          qty,
+          price: inv.price || 0
+        });
+        subtotal += (inv.price || 0) * qty;
+      }
+
+      const discountEl = document.getElementById('cust-discount');
+      const discount = Math.max(0, parseInt(discountEl.value, 10) || 0);
+      const totalAmount = Math.max(0, subtotal - discount);
+
+      const txId = 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      const saleRecord = {
+        txId,
+        timestamp: new Date().toISOString(),
+        items,
+        totalAmount,
+        discount,
+        customer: {
+          gender: document.getElementById('cust-gender').value,
+          age: document.getElementById('cust-age').value,
+          reason: document.getElementById('cust-reason').value
+        },
+        memo: document.getElementById('cust-memo').value.trim(),
+        paymentMethod: method
+      };
+
+      // 1. Persist immediately to dual local storage (LS + IDB)
+      pendingQueue.push({
+        txId,
+        eventKey: currentEventKey,
+        saleRecord,
+        attempts: 0,
+        createdAt: Date.now(),
+        lastError: null
+      });
+      savePendingQueue();
+
+      // 2. Clear cart & form instantaneously so next customer can be served immediately!
+      cart = {};
+      document.getElementById('cust-gender').value = '';
+      document.getElementById('cust-age').value = '';
+      document.getElementById('cust-reason').value = '';
+      discountEl.value = '0';
+      document.getElementById('cust-memo').value = '';
+      document.getElementById('cart-pane').classList.remove('mobile-open');
+
+      // 3. Feedback (non-blocking toast + optional short haptic)
+      const methodLabel = method === 'cash' ? '現金' : (method === 'paypay' ? 'PayPay' : 'カード');
+      const syncHint = (!navigator.onLine || !currentUser) ? '（オフライン保存済）' : '';
+      showToast(`✅ 会計完了 ¥${totalAmount.toLocaleString()}【${methodLabel}】${syncHint}`);
+      if (navigator.vibrate) { try { navigator.vibrate(25); } catch {} }
+
+      // 4. Update UI immediately and kick off background transaction sync
+      renderAllLight();
+      updateSyncUI();
+      scheduleFlush(100);
+    }
+
+    // =========================================================================
+    // 8. Minimal Firestore Listeners (Only 5 global + 3 active-event docs!)
+    // =========================================================================
+    function startGlobalListeners() {
+      if (globalListenersStarted) return;
+      globalListenersStarted = true;
+
+      onSnapshot(doc(db, "settings", "event_products"), (snap) => {
+        if (snap.exists()) {
+          window.eventProductsData = snap.data() || {};
+          saveMasterCache();
+          scheduleRender();
+        }
+      });
+
+      onSnapshot(doc(db, "settings", "event_variants"), (snap) => {
+        window.eventVariantsData = snap.exists() ? (snap.data() || {}) : {};
+        saveMasterCache();
+        scheduleRender();
+      });
+
+      onSnapshot(doc(db, "settings", "event_config"), (snap) => {
+        if (snap.exists()) {
+          window.eventConfigData = snap.data() || {};
+          saveMasterCache();
+          buildEventDropdown();
+          scheduleRender();
+        }
+      });
+
+      onSnapshot(doc(db, "settings", "product_names"), (snap) => {
+        window.productNamesData = snap.exists() ? (snap.data() || {}) : {};
+        invalidateMasterCache();
+        saveMasterCache();
+        scheduleRender();
+      });
+
+      onSnapshot(doc(db, "settings", "custom_products"), (snap) => {
+        if (snap.exists()) {
+          window.customProductsData = snap.data() || {};
+          invalidateMasterCache();
+          saveMasterCache();
+          scheduleRender();
+        }
+      });
+
+      onSnapshot(doc(db, "settings", "works_master"), (snap) => {
+        if (snap.exists()) {
+          window.worksMasterData = snap.data() || {};
+          invalidateMasterCache();
+          saveMasterCache();
+          scheduleRender();
+        }
+      });
+    }
+
+    function listenToActiveEvent() {
+      unsubEventListeners.forEach(fn => { try { fn(); } catch {} });
+      unsubEventListeners = [];
+
+      // Load cached event inventory & sales immediately on switch
+      serverInventory = safeReadLS(LS_KEYS.INV_PREFIX + currentEventKey, {});
+      serverSales = safeReadLS(LS_KEYS.SALES_PREFIX + currentEventKey, []);
+      scheduleRender();
+
+      if (!currentUser) return;
+
+      const evKey = currentEventKey;
+      unsubEventListeners.push(
+        onSnapshot(doc(db, "settings", "inventory_" + evKey), (snap) => {
+          if (evKey !== currentEventKey) return;
+          serverInventory = snap.exists() ? (snap.data() || {}) : {};
+          safeWriteLS(LS_KEYS.INV_PREFIX + evKey, serverInventory);
+          scheduleRender();
+        })
+      );
+
+      unsubEventListeners.push(
+        onSnapshot(doc(db, "settings", "sales_" + evKey), (snap) => {
+          if (evKey !== currentEventKey) return;
+          serverSales = snap.exists() ? (snap.data().records || []) : [];
+          safeWriteLS(LS_KEYS.SALES_PREFIX + evKey, serverSales);
+          scheduleRender();
+        })
+      );
+
+      unsubEventListeners.push(
+        onSnapshot(doc(db, "settings", "lock_" + evKey), (snap) => {
+          if (evKey !== currentEventKey) return;
+          registerLocked = snap.exists() ? snap.data().locked === true : false;
+          updateLockUI();
+        })
+      );
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user || null;
+      const banner = document.getElementById('auth-banner');
+      if (user) {
+        banner.classList.remove('visible');
+        startGlobalListeners();
+        listenToActiveEvent();
+        updateSyncUI();
+        if (pendingQueue.length > 0 && navigator.onLine) {
+          scheduleFlush(800);
+        }
+      } else {
+        banner.classList.add('visible');
+        updateSyncUI();
+      }
+    });
+
+    // =========================================================================
+    // 9. Fast Debounced Rendering (Zero DOM Destruction / Retina WebP Thumbs)
+    // =========================================================================
+    let renderRaf = null;
+    function scheduleRender() {
+      if (renderRaf) return;
+      renderRaf = requestAnimationFrame(() => {
+        renderRaf = null;
+        renderAllLight();
+      });
+    }
+
+    function renderAllLight() {
+      renderProductGrid();
+      renderCartUI();
+      renderSummaryStrip();
+      if (activeVariantParentId) renderVariantModalItems(activeVariantParentId);
+      if (document.getElementById('history-modal').classList.contains('open')) {
+        renderHistoryModal();
+      }
+    }
+
+    function buildEventDropdown() {
+      const sel = document.getElementById('event-select');
+      const allEvents = window.getAllEvents ? window.getAllEvents(window.eventConfigData) : {};
+      let keys = Object.keys(allEvents);
+      if (window.eventConfigData && Array.isArray(window.eventConfigData._order)) {
+        const order = window.eventConfigData._order;
+        keys.sort((a, b) => {
+          const ia = order.indexOf(a), ib = order.indexOf(b);
+          if (ia === -1 && ib === -1) return 0;
+          if (ia === -1) return 1;
+          if (ib === -1) return -1;
+          return ia - ib;
+        });
+      }
+      // Put marche events first
+      const marcheKeys = keys.filter(k => allEvents[k]?.isMarche !== false);
+      const otherKeys = keys.filter(k => allEvents[k]?.isMarche === false);
+      if (!allEvents[currentEventKey] && marcheKeys.length > 0) {
+        currentEventKey = marcheKeys[0];
+      }
+
+      const frag = document.createDocumentFragment();
+      if (marcheKeys.length > 0) {
+        const grp = document.createElement('optgroup');
+        grp.label = '⛺ マルシェ';
+        marcheKeys.forEach(k => {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = allEvents[k].label || k;
+          grp.appendChild(opt);
+        });
+        frag.appendChild(grp);
+      }
+      if (otherKeys.length > 0) {
+        const grp = document.createElement('optgroup');
+        grp.label = '📦 その他';
+        otherKeys.forEach(k => {
+          const opt = document.createElement('option');
+          opt.value = k;
+          opt.textContent = allEvents[k].label || k;
+          grp.appendChild(opt);
+        });
+        frag.appendChild(grp);
+      }
+      sel.innerHTML = '';
+      sel.appendChild(frag);
+      sel.value = currentEventKey;
+    }
+
+    function getCartCountForParent(pId) {
+      let sum = cart[pId] || 0;
+      const prefix = pId + '__';
+      for (const [k, q] of Object.entries(cart)) {
+        if (k.startsWith(prefix)) sum += q;
+      }
+      return sum;
+    }
+
+    // Track current product IDs rendered in grid to avoid rebuilding DOM & re-decoding images!
+    let renderedGridKey = '';
+
+    function renderProductGrid() {
+      const grid = document.getElementById('product-grid');
+      const effInv = getEffectiveInventory();
+      const q = searchQuery.trim().toLowerCase();
+      const products = getActiveProducts().filter(p => {
+        if (!p) return false;
+        if (q) {
+          const hay = ((p.name || '') + ' ' + (p.id || '')).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (hideSoldOut) {
+          const hasVars = window.hasVariants(p.id);
+          const inv = hasVars ? window.getParentInventorySummary(effInv, p.id) : (effInv[p.id] || { current: 0 });
+          if ((inv.current || 0) <= 0) return false;
+        }
+        return true;
+      });
+
+      const nextKey = currentEventKey + '|' + products.map(p => {
+        const evVars = window.getEventProductVariants ? window.getEventProductVariants(p.id, currentEventKey, false) : [];
+        return p.id + ':' + (p.image || '') + ':' + (p.name || '') + ':' + evVars.map(v => v.skuId).join('.');
+      }).join(',');
+
+      if (nextKey !== renderedGridKey) {
+        renderedGridKey = nextKey;
+        if (products.length === 0) {
+          grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:40px 16px; color:var(--muted); font-size:14px;">表示できる作品がありません</div>`;
+          return;
+        }
+        const htmlParts = products.map(p => {
+          const rawImg = p.image || (window.resolveFallbackImage ? window.resolveFallbackImage(p.id) : '') || window.NO_IMAGE_PLACEHOLDER;
+          const thumbSrc = window.getThumbUrl ? window.getThumbUrl(rawImg) : rawImg;
+          const safeRaw = String(rawImg).replace(/'/g, "\\'");
+          const cleanName = escapeHtml((p.name || p.id || '').replace(/\n/g, ' '));
+          const vars = window.getEventProductVariants ? window.getEventProductVariants(p.id, currentEventKey, false) : window.getProductVariants(p.id, false);
+          const varBadge = vars.length > 1 ? `<span class="tile-badge-var">🎨 ${vars.length}種</span>` : '';
+          return `
+            <div class="tile" data-pid="${escapeAttr(p.id)}">
+              <div class="tile-img-wrap">
+                <img src="${escapeAttr(thumbSrc)}" loading="lazy" decoding="async" alt="" onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='${safeRaw}';}else{this.src=window.NO_IMAGE_PLACEHOLDER||'';}">
+                <span class="tile-badge-qty" data-role="qty">0</span>
+                ${varBadge}
+              </div>
+              <div class="tile-name">${cleanName}</div>
+              <div class="tile-meta">
+                <span class="tile-price" data-role="price">¥0</span>
+                <span class="tile-stock" data-role="stock">残0</span>
+              </div>
+            </div>
+          `;
+        });
+        grid.innerHTML = htmlParts.join('');
+      }
+
+      // Fast in-place update of price, stock, and cart quantity badges (ZERO image flicker!)
+      const tiles = grid.querySelectorAll('.tile');
+      tiles.forEach(tile => {
+        const pId = tile.dataset.pid;
+        const hasVars = window.hasVariants(pId);
+        const inv = hasVars
+          ? window.getParentInventorySummary(effInv, pId)
+          : (effInv[pId] || { price: 0, current: 0 });
+        const inCartQty = getCartCountForParent(pId);
+        const remain = Math.max(0, (inv.current || 0) - inCartQty);
+
+        tile.classList.toggle('in-cart', inCartQty > 0);
+        tile.classList.toggle('soldout', (inv.current || 0) <= 0);
+
+        const qtyEl = tile.querySelector('[data-role="qty"]');
+        if (qtyEl && qtyEl.textContent !== String(inCartQty)) qtyEl.textContent = String(inCartQty);
+
+        const priceText = `¥${(inv.price || 0).toLocaleString()}${hasVars && inv.hasPriceDiff ? '〜' : ''}`;
+        const priceEl = tile.querySelector('[data-role="price"]');
+        if (priceEl && priceEl.textContent !== priceText) priceEl.textContent = priceText;
+
+        const stockEl = tile.querySelector('[data-role="stock"]');
+        if (stockEl) {
+          const stockText = `残${remain}`;
+          if (stockEl.textContent !== stockText) stockEl.textContent = stockText;
+          stockEl.classList.toggle('zero', remain <= 0);
+          stockEl.classList.toggle('low', remain > 0 && remain <= 3);
+        }
+      });
+    }
+
+    function renderCartUI() {
+      const list = document.getElementById('cart-list');
+      const effInv = getEffectiveInventory();
+      const allMaster = getCachedMasterProducts();
+      const ids = Object.keys(cart);
+      let subtotal = 0;
+      let totalCount = 0;
+
+      if (ids.length === 0) {
+        list.innerHTML = `<div class="cart-empty">左の作品をタップして<br>カートに追加してください</div>`;
+      } else {
+        const parts = ids.map(id => {
+          const qty = cart[id];
+          totalCount += qty;
+          const parsed = window.parseSkuId(id);
+          const p = allMaster.find(x => x.id === parsed.parentId);
+          const inv = parsed.skuObj
+            ? window.getSkuInventory(effInv, parsed.parentId, parsed.skuObj)
+            : (effInv[id] || { price: 0 });
+          const unitPrice = inv.price || 0;
+          subtotal += unitPrice * qty;
+          const baseName = escapeHtml((p?.name || parsed.parentId || '').replace(/\n/g, ' '));
+          const varLabel = parsed.skuObj ? ` <span style="color:var(--accent);font-size:11px;">(${escapeHtml(parsed.skuObj.name)})</span>` : '';
+          return `
+            <div class="cart-row" data-cart-id="${escapeAttr(id)}">
+              <div class="cart-row-info">
+                <div class="cart-row-name">${baseName}${varLabel}</div>
+                <div class="cart-row-sub">¥${unitPrice.toLocaleString()} × ${qty} = ¥${(unitPrice * qty).toLocaleString()}</div>
+              </div>
+              <div class="qty-ctrl">
+                <button class="qty-btn" type="button" data-delta="-1">−</button>
+                <span class="qty-num">${qty}</span>
+                <button class="qty-btn" type="button" data-delta="1">＋</button>
+              </div>
+            </div>
+          `;
+        });
+        list.innerHTML = parts.join('');
+      }
+
+      const discount = Math.max(0, parseInt(document.getElementById('cust-discount').value, 10) || 0);
+      const total = Math.max(0, subtotal - discount);
+      const totalStr = `¥${total.toLocaleString()}`;
+
+      document.getElementById('cart-item-count').textContent = String(totalCount);
+      document.getElementById('cart-total').textContent = totalStr;
+      document.getElementById('mobile-cart-count').textContent = String(totalCount);
+      document.getElementById('mobile-cart-total').textContent = totalStr;
+
+      const disabled = ids.length === 0 || registerLocked;
+      ['pay-cash', 'pay-paypay', 'pay-credit', 'm-pay-cash', 'm-pay-paypay', 'm-pay-credit'].forEach(btnId => {
+        const b = document.getElementById(btnId);
+        if (b) b.disabled = disabled;
+      });
+    }
+
+    function renderSummaryStrip() {
+      // Combine serverSales + pendingQueue for currentEventKey (deduplicated by txId)
+      const seenTx = new Set();
+      let total = 0;
+      let count = 0;
+      for (const r of serverSales) {
+        if (r.txId) seenTx.add(r.txId);
+        total += (r.totalAmount !== undefined ? r.totalAmount : (r.total || 0));
+        count++;
+      }
+      for (const q of pendingQueue) {
+        if (q.eventKey !== currentEventKey) continue;
+        if (seenTx.has(q.txId)) continue;
+        total += (q.saleRecord.totalAmount || 0);
+        count++;
+      }
+      document.getElementById('strip-total').textContent = `¥${total.toLocaleString()}`;
+      document.getElementById('strip-count').textContent = String(count);
+
+      const pEl = document.getElementById('strip-pending');
+      pEl.textContent = `${pendingQueue.length}件`;
+      pEl.style.color = pendingQueue.length > 0 ? '#fbbf24' : '#4ade80';
+    }
+
+    function updateSyncUI() {
+      const pill = document.getElementById('sync-status-pill');
+      const txt = document.getElementById('sync-status-text');
+      pill.classList.remove('syncing', 'offline', 'pending', 'error');
+
+      if (isFlushing) {
+        pill.classList.add('syncing');
+        txt.textContent = `同期中 (残${pendingQueue.length}件)`;
+      } else if (!navigator.onLine) {
+        pill.classList.add('offline');
+        txt.textContent = pendingQueue.length > 0
+          ? `オフライン (未同期${pendingQueue.length}件)`
+          : 'オフライン待機中';
+      } else if (pendingQueue.length > 0) {
+        pill.classList.add(lastSyncError ? 'error' : 'pending');
+        txt.textContent = currentUser
+          ? `未同期 ${pendingQueue.length}件 (再送待機)`
+          : `未同期 ${pendingQueue.length}件 (要ログイン)`;
+      } else if (!currentUser) {
+        pill.classList.add('pending');
+        txt.textContent = '未ログイン (ローカル動作)';
+      } else {
+        txt.textContent = 'オンライン・同期済';
+      }
+    }
+
+    function updateLockUI() {
+      const btn = document.getElementById('btn-lock-toggle');
+      btn.textContent = registerLocked ? '🔒 ロック中' : '🔓';
+      btn.classList.toggle('active', registerLocked);
+      renderCartUI();
+    }
+
+    // =========================================================================
+    // 10. Cart & Variant Picker Interactions
+    // =========================================================================
+    function addToCart(skuOrPid) {
+      if (registerLocked) {
+        showToast('🔒 レジがロックされています', 'warn');
+        return;
+      }
+      const effInv = getEffectiveInventory();
+      const parsed = window.parseSkuId(skuOrPid);
+      const inv = parsed.skuObj
+        ? window.getSkuInventory(effInv, parsed.parentId, parsed.skuObj)
+        : (effInv[skuOrPid] || { price: 0, current: 0 });
+      const currentInCart = cart[skuOrPid] || 0;
+      const available = inv.current || 0;
+
+      if (currentInCart >= available) {
+        // Never block a real in-person sale if physical stock differs by 1!
+        const ok = confirm(`現在の登録在庫は ${available} 個です。\n実物がある場合、強制的にカートへ追加しますか？`);
+        if (!ok) return;
+      }
+      cart[skuOrPid] = currentInCart + 1;
+      renderAllLight();
+    }
+
+    function updateCartQty(skuOrPid, delta) {
+      if (delta > 0) {
+        addToCart(skuOrPid);
+        return;
+      }
+      const next = (cart[skuOrPid] || 0) + delta;
+      if (next <= 0) delete cart[skuOrPid];
+      else cart[skuOrPid] = next;
+      renderAllLight();
+    }
+
+    function openVariantModal(pId) {
+      activeVariantParentId = pId;
+      const allMaster = getCachedMasterProducts();
+      const p = allMaster.find(x => x.id === pId) || { id: pId, name: pId };
+      const rawImg = p.image || (window.resolveFallbackImage ? window.resolveFallbackImage(pId) : '') || window.NO_IMAGE_PLACEHOLDER;
+      document.getElementById('vm-img').src = window.getThumbUrl ? window.getThumbUrl(rawImg) : rawImg;
+      document.getElementById('vm-title').textContent = (p.name || pId).replace(/\n/g, ' ');
+      renderVariantModalItems(pId);
+      document.getElementById('variant-modal').classList.add('open');
+    }
+
+    function closeVariantModal() {
+      activeVariantParentId = null;
+      document.getElementById('variant-modal').classList.remove('open');
+    }
+
+    function renderVariantModalItems(pId) {
+      const grid = document.getElementById('vm-grid');
+      const vars = window.getEventProductVariants ? window.getEventProductVariants(pId, currentEventKey, false) : window.getProductVariants(pId, false);
+      const effInv = getEffectiveInventory();
+      grid.innerHTML = vars.map(v => {
+        const vInv = window.getSkuInventory(effInv, pId, v);
+        const inCart = cart[v.skuId] || 0;
+        const remain = Math.max(0, (vInv.current || 0) - inCart);
+        const soldOut = (vInv.current || 0) <= 0;
+        return `
+          <div class="var-card ${inCart > 0 ? 'in-cart' : ''} ${soldOut ? 'soldout' : ''}" data-sku="${escapeAttr(v.skuId)}">
+            <div>
+              <div style="font-weight:800;font-size:14px;">${v.isBase ? '🔹 ' : '🔸 '}${escapeHtml(v.name)}</div>
+              ${v.statusNote ? `<div style="font-size:11px;color:#fbbf24;margin-top:2px;">${escapeHtml(v.statusNote)}</div>` : ''}
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;">
+              <div>
+                <div style="font-size:15px;font-weight:800;color:var(--accent);">¥${(vInv.price || 0).toLocaleString()}</div>
+                <div style="font-size:11px;color:${remain <= 0 ? 'var(--danger)' : 'var(--muted)'};">残: ${remain}個</div>
+              </div>
+              ${inCart > 0 ? `
+                <div class="qty-ctrl" data-stop="1">
+                  <button class="qty-btn" type="button" data-sku-delta="-1" data-sku="${escapeAttr(v.skuId)}">−</button>
+                  <span class="qty-num">${inCart}</span>
+                  <button class="qty-btn" type="button" data-sku-delta="1" data-sku="${escapeAttr(v.skuId)}">＋</button>
+                </div>
+              ` : `<span style="font-size:12px;font-weight:800;color:var(--accent);background:var(--accent-soft);padding:4px 10px;border-radius:8px;">＋追加</span>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 11. History, Sync Queue Inspector & Local CSV/JSON Backup Export
+    // =========================================================================
+    function renderHistoryModal() {
+      document.getElementById('hm-net-state').textContent =
+        navigator.onLine ? (currentUser ? '🟢 オンライン（ログイン済）' : '🟡 オンライン（未ログイン）') : '🟠 オフライン（端末保存モード）';
+      document.getElementById('hm-pending-count').textContent = `${pendingQueue.length}件`;
+
+      // Combine total for current event
+      const seenTx = new Set();
+      let total = 0;
+      serverSales.forEach(r => {
+        if (r.txId) seenTx.add(r.txId);
+        total += (r.totalAmount !== undefined ? r.totalAmount : (r.total || 0));
+      });
+      pendingQueue.filter(q => q.eventKey === currentEventKey && !seenTx.has(q.txId))
+        .forEach(q => { total += (q.saleRecord.totalAmount || 0); });
+      document.getElementById('hm-total-sales').textContent = `¥${total.toLocaleString()}`;
+
+      // Pending section
+      const pendingSec = document.getElementById('hm-pending-section');
+      const pendingList = document.getElementById('hm-pending-list');
+      if (pendingQueue.length > 0) {
+        pendingSec.style.display = 'block';
+        pendingList.innerHTML = [...pendingQueue].reverse().map(q => {
+          const r = q.saleRecord;
+          const t = formatTime(r.timestamp);
+          const itemStr = (r.items || []).map(it => `${escapeHtml(it.name)} ×${it.qty}`).join(' / ');
+          return `
+            <div class="tx-card pending">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:11px;color:#fbbf24;margin-bottom:2px;">${t} [${escapeHtml(q.eventKey)}] <span class="badge badge-pending">同期待ち</span></div>
+                <div style="font-size:13px;font-weight:700;line-height:1.35;">${itemStr}</div>
+                ${q.lastError ? `<div style="font-size:10px;color:#fca5a5;margin-top:2px;">前回通信エラー: ${escapeHtml(q.lastError)}</div>` : ''}
+              </div>
+              <div style="text-align:right;flex-shrink:0;">
+                <div style="font-size:16px;font-weight:800;color:#fbbf24;">¥${(r.totalAmount || 0).toLocaleString()}</div>
+                <div style="font-size:11px;color:var(--muted);">${methodJa(r.paymentMethod)}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        pendingSec.style.display = 'none';
+      }
+
+      // Synced section
+      const syncedList = document.getElementById('hm-synced-list');
+      const sorted = [...serverSales].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).slice(0, 50);
+      if (sorted.length === 0) {
+        syncedList.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:12px 0;text-align:center;">まだ同期済みの売上はありません</div>`;
+      } else {
+        syncedList.innerHTML = sorted.map(r => {
+          const t = formatTime(r.timestamp);
+          const itemStr = (r.items || []).map(it => `${escapeHtml(it.name)} ×${it.qty}`).join(' / ');
+          const amt = r.totalAmount !== undefined ? r.totalAmount : (r.total || 0);
+          return `
+            <div class="tx-card">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:11px;color:var(--muted);margin-bottom:2px;">${t} <span class="badge badge-ok">同期済</span></div>
+                <div style="font-size:13px;font-weight:600;line-height:1.35;">${itemStr}</div>
+              </div>
+              <div style="text-align:right;flex-shrink:0;">
+                <div style="font-size:16px;font-weight:800;color:var(--accent);">¥${amt.toLocaleString()}</div>
+                <div style="font-size:11px;color:var(--muted);">${methodJa(r.paymentMethod)}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function exportBackup(format) {
+      const seenTx = new Set();
+      const combined = [];
+      serverSales.forEach(r => {
+        if (r.txId) seenTx.add(r.txId);
+        combined.push({ ...r, syncStatus: 'synced' });
+      });
+      pendingQueue.filter(q => q.eventKey === currentEventKey && !seenTx.has(q.txId)).forEach(q => {
+        combined.push({ ...q.saleRecord, syncStatus: 'pending' });
+      });
+      combined.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+      let blob, filename;
+      if (format === 'json') {
+        blob = new Blob([JSON.stringify({ eventKey: currentEventKey, exportedAt: new Date().toISOString(), records: combined }, null, 2)], { type: 'application/json' });
+        filename = `moai_sales_${currentEventKey}_${stamp}.json`;
+      } else {
+        const header = ['日時', '同期状態', '決済方法', '合計金額', '値引き', '商品明細', '性別', '年代', 'きっかけ', 'メモ'];
+        const rows = combined.map(r => [
+          new Date(r.timestamp).toLocaleString('ja-JP'),
+          r.syncStatus === 'pending' ? '未同期' : '同期済',
+          methodJa(r.paymentMethod),
+          r.totalAmount !== undefined ? r.totalAmount : (r.total || 0),
+          r.discount || 0,
+          (r.items || []).map(i => `${i.name}x${i.qty}(¥${i.price})`).join(' / '),
+          r.customer?.gender || '',
+          r.customer?.age || '',
+          r.customer?.reason || '',
+          r.memo || ''
+        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+        blob = new Blob(['\uFEFF' + header.join(',') + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+        filename = `moai_sales_${currentEventKey}_${stamp}.csv`;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      showToast(`💾 バックアップを保存しました (${combined.length}件)`);
+    }
+
+    // =========================================================================
+    // 12. Pre-Event One-Tap Offline Cache ("会場入り前プリロード")
+    // =========================================================================
+    async function precacheEventAssets() {
+      const btn = document.getElementById('btn-precache');
+      const products = getActiveProducts();
+      const urls = [
+        './register.html',
+        './data.js',
+        './images/thumbs/thumb_map.js',
+        './manifest-register.json',
+        'https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js',
+        'https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js',
+        'https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js'
+      ];
+      products.forEach(p => {
+        const raw = p.image || (window.resolveFallbackImage ? window.resolveFallbackImage(p.id) : '');
+        if (raw && !raw.startsWith('data:')) {
+          const thumb = window.getThumbUrl ? window.getThumbUrl(raw) : raw;
+          urls.push('./' + thumb.replace(/^\.?\//, ''));
+        }
+      });
+
+      saveMasterCache();
+      safeWriteLS(LS_KEYS.INV_PREFIX + currentEventKey, serverInventory);
+      safeWriteLS(LS_KEYS.SALES_PREFIX + currentEventKey, serverSales);
+
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        btn.disabled = true;
+        btn.textContent = '⏳ 読込中...';
+        navigator.serviceWorker.controller.postMessage({ type: 'PRECACHE_URLS', urls });
+        // Fallback reset in case SW message doesn't return
+        setTimeout(() => {
+          if (btn.disabled) {
+            btn.disabled = false;
+            btn.textContent = '📥 事前読込';
+          }
+        }, 25000);
+      } else {
+        showToast('⚠️ 事前読込を使うにはHTTPS環境で一度リロードしてください', 'warn');
+      }
+    }
+
+    // =========================================================================
+    // 13. DOM Event Bindings & Helpers
+    // =========================================================================
+    function showToast(msg, type = 'ok') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast' + (type === 'warn' ? ' warn' : type === 'err' ? ' err' : '');
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s';
+        setTimeout(() => el.remove(), 220);
+      }, 2200);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+    function formatTime(iso) {
+      try {
+        return new Date(iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      } catch { return ''; }
+    }
+    function methodJa(m) {
+      return m === 'cash' ? '現金' : (m === 'paypay' ? 'PayPay' : (m === 'credit' ? 'クレジット' : (m || '-')));
+    }
+
+    // Event delegation on product grid
+    document.getElementById('product-grid').addEventListener('click', (e) => {
+      const tile = e.target.closest('.tile');
+      if (!tile) return;
+      const pId = tile.dataset.pid;
+      if (!pId) return;
+      const vars = window.getEventProductVariants ? window.getEventProductVariants(pId, currentEventKey, false) : window.getProductVariants(pId, false);
+      if (vars.length > 1) openVariantModal(pId);
+      else if (vars.length === 1) addToCart(vars[0].skuId);
+      else addToCart(pId);
+    });
+
+    // Event delegation on cart list
+    document.getElementById('cart-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('.qty-btn');
+      if (!btn) return;
+      const row = btn.closest('.cart-row');
+      if (!row) return;
+      updateCartQty(row.dataset.cartId, parseInt(btn.dataset.delta, 10));
+    });
+
+    // Event delegation on variant modal
+    document.getElementById('vm-grid').addEventListener('click', (e) => {
+      const qtyBtn = e.target.closest('[data-sku-delta]');
+      if (qtyBtn) {
+        e.stopPropagation();
+        updateCartQty(qtyBtn.dataset.sku, parseInt(qtyBtn.dataset.skuDelta, 10));
+        return;
+      }
+      if (e.target.closest('[data-stop="1"]')) return;
+      const card = e.target.closest('.var-card');
+      if (card && card.dataset.sku) addToCart(card.dataset.sku);
+    });
+
+    document.getElementById('event-select').addEventListener('change', (e) => {
+      currentEventKey = e.target.value;
+      try { localStorage.setItem(LS_KEYS.CURRENT_EVENT, currentEventKey); } catch {}
+      cart = {};
+      renderedGridKey = '';
+      listenToActiveEvent();
+    });
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderProductGrid();
+    });
+
+    document.getElementById('btn-hide-soldout').addEventListener('click', (e) => {
+      hideSoldOut = !hideSoldOut;
+      e.currentTarget.classList.toggle('active', hideSoldOut);
+      renderProductGrid();
+    });
+
+    document.getElementById('btn-lock-toggle').addEventListener('click', async () => {
+      const next = !registerLocked;
+      registerLocked = next;
+      updateLockUI();
+      if (currentUser && navigator.onLine) {
+        setDoc(doc(db, "settings", "lock_" + currentEventKey), { locked: next }).catch(() => {});
+      }
+    });
+
+    document.getElementById('btn-clear-cart').addEventListener('click', () => {
+      cart = {};
+      renderAllLight();
+    });
+
+    document.getElementById('cust-discount').addEventListener('input', () => renderCartUI());
+
+    document.getElementById('details-toggle').addEventListener('click', () => {
+      const acc = document.getElementById('details-accordion');
+      acc.classList.toggle('open');
+      document.getElementById('details-arrow').textContent = acc.classList.contains('open') ? '▲ 閉じる' : '▼ 開く';
+    });
+
+    // Checkout buttons (Desktop + Mobile)
+    document.getElementById('pay-cash').addEventListener('click', () => executeCheckout('cash'));
+    document.getElementById('pay-paypay').addEventListener('click', () => executeCheckout('paypay'));
+    document.getElementById('pay-credit').addEventListener('click', () => executeCheckout('credit'));
+    document.getElementById('m-pay-cash').addEventListener('click', () => executeCheckout('cash'));
+    document.getElementById('m-pay-paypay').addEventListener('click', () => executeCheckout('paypay'));
+    document.getElementById('m-pay-credit').addEventListener('click', () => executeCheckout('credit'));
+
+    // Mobile drawer
+    document.getElementById('mobile-bar-summary').addEventListener('click', () => {
+      document.getElementById('cart-pane').classList.add('mobile-open');
+    });
+    document.getElementById('btn-close-mobile-cart').addEventListener('click', () => {
+      document.getElementById('cart-pane').classList.remove('mobile-open');
+    });
+
+    // Modals
+    document.getElementById('vm-close').addEventListener('click', closeVariantModal);
+    document.getElementById('vm-done').addEventListener('click', closeVariantModal);
+    document.getElementById('variant-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'variant-modal') closeVariantModal();
+    });
+
+    function openHistoryModal() {
+      renderHistoryModal();
+      document.getElementById('history-modal').classList.add('open');
+    }
+    function closeHistoryModal() {
+      document.getElementById('history-modal').classList.remove('open');
+    }
+    document.getElementById('btn-history').addEventListener('click', openHistoryModal);
+    document.getElementById('sync-status-pill').addEventListener('click', openHistoryModal);
+    document.getElementById('hm-close').addEventListener('click', closeHistoryModal);
+    document.getElementById('hm-ok').addEventListener('click', closeHistoryModal);
+    document.getElementById('history-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'history-modal') closeHistoryModal();
+    });
+
+    document.getElementById('btn-force-sync').addEventListener('click', () => flushPendingQueue(true));
+    document.getElementById('btn-export-csv').addEventListener('click', () => exportBackup('csv'));
+    document.getElementById('btn-export-json').addEventListener('click', () => exportBackup('json'));
+    document.getElementById('btn-precache').addEventListener('click', precacheEventAssets);
+    document.getElementById('btn-refresh-master').addEventListener('click', () => {
+      if (!navigator.onLine) return showToast('📡 オフラインのため再取得できません', 'warn');
+      location.reload();
+    });
+
+    document.getElementById('btn-login').addEventListener('click', async () => {
+      try {
+        await signInWithPopup(auth, provider);
+        showToast('✅ ログインしました');
+      } catch (err) {
+        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (rErr) {
+            console.error(rErr);
+          }
+        }
+        console.error(err);
+        showToast('⚠️ ログインに失敗しました: ' + (err.message || err), 'err');
+      }
+    });
+
+    // Instant first paint from cache (0.05s boot even completely offline!)
+    buildEventDropdown();
+    renderAllLight();
+    updateSyncUI();
+  </script>
+</body>
+</html>

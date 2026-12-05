@@ -797,9 +797,10 @@ window.DEFAULT_PRODUCT_VARIANTS_MAP = {
 const DEFAULT_OSUWARI_VARIANTS = window.DEFAULT_PRODUCT_VARIANTS_MAP.osuwari_moai_pen.variants;
 
 // お品書き（catalog.html）向けに、POSのworks_masterバリエーション設定を展開して表示用リストを返すヘルパー
-window.expandProductsForCatalog = function(baseProducts, worksMasterData, hiddenProductsData, isPreviewMode) {
+window.expandProductsForCatalog = function(baseProducts, worksMasterData, hiddenProductsData, isPreviewMode, eventVariantMap = null) {
   const wmMap = worksMasterData || window.worksMasterData || {};
   const hiddenMap = hiddenProductsData || window.hiddenProductsData || {};
+  const evVarMap = eventVariantMap || null;
   const expanded = [];
 
   (baseProducts || []).forEach(orig => {
@@ -833,9 +834,16 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
       ? wData.variants
       : (defCfg ? defCfg.variants : (p.id === 'osuwari_moai_pen' ? DEFAULT_OSUWARI_VARIANTS : []));
 
-    const activeVars = [...rawVars]
+    const allActiveVars = [...rawVars]
       .filter(v => v && v.active !== false)
       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+
+    // イベント別バリエーション選択（event_variants）が設定されている場合は絞り込む
+    const allowedSkuIds = (evVarMap && Array.isArray(evVarMap[p.id])) ? evVarMap[p.id] : null;
+    const activeVars = allowedSkuIds
+      ? allActiveVars.filter(v => allowedSkuIds.includes(v.skuId))
+      : allActiveVars;
+    const isEventVarFiltered = Boolean(allowedSkuIds && allActiveVars.length > 0 && activeVars.length < allActiveVars.length);
 
     const baseVar = activeVars.find(v => v.isBase) || null;
     const nonBaseVars = activeVars.filter(v => !v.isBase);
@@ -848,12 +856,14 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
         ? 'タンクトップやVネック・袖付きなど、いろんな肌着を着こなすおすわりモアイペン立てシリーズ。\n詳細画面で各肌着バリエーションの写真や在庫状況をご確認いただけます。'
         : (p.desc || '')));
 
-      // 1. 通常版（無印）カード
-      p.baseSkuId = baseVar ? baseVar.skuId : `${p.id}__base`;
-      p.linkedVariantGroupId = groupId;
-      p.linkedVariantGroupTitle = groupTitle.replace(/\n/g, ' ');
-      p.linkedVariantCount = nonBaseVars.length;
-      expanded.push(p);
+      // 1. 通常版（無印）カード（イベント選択で通常版が除外されていない場合のみ表示）
+      if (!isEventVarFiltered || baseVar) {
+        p.baseSkuId = baseVar ? baseVar.skuId : `${p.id}__base`;
+        p.linkedVariantGroupId = groupId;
+        p.linkedVariantGroupTitle = groupTitle.replace(/\n/g, ' ');
+        p.linkedVariantCount = nonBaseVars.length;
+        expanded.push(p);
+      }
 
       // 2. バリエーション代表枠カード（例：肌着おすわりモアイペン立て）
       if (isPreviewMode || !hiddenMap[groupId]) {
@@ -904,8 +914,10 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
       }
     } else if (displayMode === 'individual_cards' && nonBaseVars.length > 0) {
       // 各バリエーション単独カード表示モード（通常版＋各バリエーションを独立カードとして一覧に並べる）
-      p.baseSkuId = baseVar ? baseVar.skuId : `${p.id}__base`;
-      expanded.push(p);
+      if (!isEventVarFiltered || baseVar) {
+        p.baseSkuId = baseVar ? baseVar.skuId : `${p.id}__base`;
+        expanded.push(p);
+      }
       nonBaseVars.forEach(v => {
         if (!isPreviewMode && hiddenMap[v.skuId]) return;
         const vImgs = (Array.isArray(v.images) && v.images.length > 0)

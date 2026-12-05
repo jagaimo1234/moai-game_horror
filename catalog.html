@@ -3155,7 +3155,8 @@ ${variantSelectorHtml}
           products = products.filter(p => !window.hiddenProductsData[p.id]);
         }
         if (typeof window.expandProductsForCatalog === 'function') {
-          products = window.expandProductsForCatalog(products, window.worksMasterData, window.hiddenProductsData, IS_PREVIEW_MODE);
+          const evVarMap = window.eventVariantsData ? window.eventVariantsData[currentEventKey] : null;
+          products = window.expandProductsForCatalog(products, window.worksMasterData, window.hiddenProductsData, IS_PREVIEW_MODE, evVarMap);
         }
       }
       window.currentRenderedProducts = products;
@@ -3752,6 +3753,12 @@ ${variantSelectorHtml}
     // Listen to event products
     onSnapshot(doc(db, "settings", "event_products"), (docSnap) => {
       if (docSnap.exists()) window.eventProductsData = docSnap.data();
+      window.scheduleBuildViews();
+    });
+
+    // Listen to event-specific variants selection
+    onSnapshot(doc(db, "settings", "event_variants"), (docSnap) => {
+      window.eventVariantsData = docSnap.exists() ? (docSnap.data() || {}) : {};
       window.scheduleBuildViews();
     });
 
