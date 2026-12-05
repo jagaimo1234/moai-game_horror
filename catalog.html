@@ -2667,37 +2667,64 @@
       if (banner) { banner.style.display = 'flex'; }
     }
 
+    // ===== Event visibility & ordering helpers =====
+    function isLegacyClosedEvent(key) {
+      // 終了済みの旧イベントIDのみ除外（osakahmj20261212 など新規HMJイベントは除外しない）
+      return key === 'hmj' || key === 'kurima';
+    }
+
+    function getEventVisibilityStatus(key, allEvents) {
+      const ev = allEvents && allEvents[key];
+      const config = window.eventConfigData && window.eventConfigData[key];
+      let status = ev?.defaultStatus || 'public';
+      if (config) {
+        if (config.status) status = config.status;
+        else if (config.visible === false) status = 'hidden';
+      }
+      return status;
+    }
+
+    function getSortedEventKeys(allEvents) {
+      const order = Array.isArray(window.eventConfigData?._order) ? window.eventConfigData._order : [];
+      const sortedKeys = Object.keys(allEvents || {});
+      sortedKeys.sort((a, b) => {
+        if (a === 'history') return 1;
+        if (b === 'history') return -1;
+        if (a === 'moairoom') return 1;
+        if (b === 'moairoom') return -1;
+
+        // 開催日が新しいイベントを先頭に（日付未設定時は _order の新しい順）
+        const dateA = allEvents[a]?.date || '';
+        const dateB = allEvents[b]?.date || '';
+        const isoA = /^\d{4}-\d{2}-\d{2}$/.test(dateA) ? dateA : '';
+        const isoB = /^\d{4}-\d{2}-\d{2}$/.test(dateB) ? dateB : '';
+        if (isoA && isoB && isoA !== isoB) return isoB.localeCompare(isoA);
+        if (isoA && !isoB) return -1;
+        if (!isoA && isoB) return 1;
+
+        const idxA = order.indexOf(a);
+        const idxB = order.indexOf(b);
+        if (idxA !== -1 && idxB !== -1 && idxA !== idxB) return idxB - idxA;
+        return 0;
+      });
+      return sortedKeys;
+    }
+
     // ===== Build event tabs =====
     function buildTabs() {
       const container = document.getElementById('event-tabs');
       if (!container) return;
       const allEvents = window.getAllEvents(window.eventConfigData);
-      
-      let sortedKeys = Object.keys(allEvents);
-      // サッポロ モノ ヴィレッジ（モノヴィレ）を常に最優先（先頭）、歴代図鑑を末尾に配置
-      sortedKeys.sort((a, b) => {
-        if (a === 'sapporo2026') return -1;
-        if (b === 'sapporo2026') return 1;
-        if (a === 'designfesta64') return -1;
-        if (b === 'designfesta64') return 1;
-        if (a === 'history') return 1;
-        if (b === 'history') return -1;
-        return 0;
-      });
+      const sortedKeys = getSortedEventKeys(allEvents);
 
       let tabsHtml = '';
       sortedKeys.forEach(key => {
-        // 終了したHMJ、クリマは絶対にタブ描画しない
-        if (key === 'hmj' || key === 'kurima' || key.toLowerCase().includes('hmj')) return;
+        // 終了済みの旧HMJ・クリマのみタブ描画しない
+        if (isLegacyClosedEvent(key)) return;
         const ev = allEvents[key];
         if (!ev) return;
         // Handle visibility status
-        const config = window.eventConfigData[key];
-        let status = ev.defaultStatus || 'public';
-        if (config) {
-          if (config.status) status = config.status;
-          else if (config.visible === false) status = 'hidden';
-        }
+        const status = getEventVisibilityStatus(key, allEvents);
         
         if (status === 'hidden' && !IS_PREVIEW_MODE) return;
 
@@ -3739,18 +3766,17 @@ ${variantSelectorHtml}
       if (docSnap.exists()) window.eventConfigData = docSnap.data();
       const allEvents = window.getAllEvents(window.eventConfigData);
       
-      // If current event becomes invisible or not found, switch to public Design Festa or DEFAULT_EVENT
-      const config = window.eventConfigData[currentEventKey];
-      let status = allEvents[currentEventKey]?.defaultStatus || 'public';
-      if (config) {
-        if (config.status) status = config.status;
-        else if (config.visible === false) status = 'hidden';
-      }
+      // If current event becomes invisible or not found, switch to the first visible public event
+      const status = getEventVisibilityStatus(currentEventKey, allEvents);
       
-      if ((status === 'hidden' || !allEvents[currentEventKey] || currentEventKey === 'hmj' || currentEventKey.includes('hmj')) && !IS_PREVIEW_MODE) {
-        const targetEvent = (allEvents['sapporo2026'] && window.eventConfigData['sapporo2026']?.status !== 'hidden')
-          ? 'sapporo2026'
-          : ((allEvents['designfesta64'] && window.eventConfigData['designfesta64']?.status !== 'hidden') ? 'designfesta64' : DEFAULT_EVENT);
+      if ((status === 'hidden' || !allEvents[currentEventKey] || isLegacyClosedEvent(currentEventKey)) && !IS_PREVIEW_MODE) {
+        const sortedKeys = getSortedEventKeys(allEvents);
+        const visibleKeys = sortedKeys.filter(key => {
+          if (isLegacyClosedEvent(key) || !allEvents[key]) return false;
+          return getEventVisibilityStatus(key, allEvents) !== 'hidden';
+        });
+        const primaryEvent = visibleKeys.find(key => key !== 'history' && key !== 'moairoom');
+        const targetEvent = primaryEvent || visibleKeys[0] || DEFAULT_EVENT;
         switchEvent(targetEvent);
       } else {
         buildTabs();
