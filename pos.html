@@ -2,9 +2,14 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
   <script>
     window.addEventListener('error', function(e) {
       alert("⚠️ JSエラーが発生しました:\n" + e.message + "\nファイル: " + e.filename + "\n行番号: " + e.lineno);
@@ -868,12 +873,14 @@
     <h2>🔒 管理者ログイン</h2>
     <p style="color: rgba(255,255,255,0.6); font-size: 14px;">POSシステムを利用するにはログインしてください</p>
     <button class="btn btn-primary" id="login-btn">Googleでログイン</button>
+    <a href="register.html" class="btn" style="background:rgba(0,210,255,0.14); border:1px solid #00d2ff; color:#00d2ff; text-decoration:none; font-size:14px;">⚡ マルシェ会場用・爆速オフラインレジを開く</a>
   </div>
 
   <!-- Main App -->
   <div id="app-container">
     <header>
       <div class="sys-tab-container">
+        <a href="register.html" class="sys-tab-btn" style="background:rgba(0,210,255,0.18); border-color:#00d2ff; color:#00d2ff; font-weight:bold; text-decoration:none; display:inline-flex; align-items:center;" title="マルシェ会場専用の超軽量オフライン対応レジを開く">⚡ 会場爆速レジ</a>
         <button class="sys-tab-btn active" onclick="switchSysTab('pos')">レジ (POS)</button>
         <button class="sys-tab-btn" onclick="switchSysTab('dashboard')">ダッシュボード</button>
         <button class="sys-tab-btn" onclick="switchSysTab('stats')">📊 統計</button>
@@ -1126,7 +1133,233 @@
 
     <!-- Stats Section -->
     <section id="stats-view" class="view-section">
-      <div style="max-width:1000px; margin:0 auto; padding:20px;">
+      <style>
+        .mm3d-card {
+          background: linear-gradient(160deg, #121826 0%, #0b0f1a 100%);
+          border: 1px solid rgba(0, 210, 255, 0.25);
+          border-radius: 18px;
+          padding: 20px;
+          margin-bottom: 28px;
+          box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+        }
+        .mm3d-header {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          align-items: flex-end;
+          gap: 14px;
+          margin-bottom: 16px;
+        }
+        .mm3d-kpi-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 14px;
+          align-items: stretch;
+          margin-bottom: 14px;
+        }
+        .mm3d-kpi-box {
+          flex: 1 1 200px;
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          border-radius: 12px;
+          padding: 12px 16px;
+        }
+        .mm3d-kpi-num {
+          font-size: 34px;
+          font-weight: 900;
+          line-height: 1.1;
+          background: linear-gradient(135deg, #00d2ff 0%, #34d399 60%, #fde047 100%);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+        }
+        .mm3d-canvas-wrap {
+          position: relative;
+          width: 100%;
+          height: 500px;
+          border-radius: 14px;
+          overflow: hidden;
+          border: 1px solid rgba(0, 210, 255, 0.2);
+          background: radial-gradient(circle at center, #111c33 0%, #070a12 100%);
+          margin-bottom: 14px;
+          user-select: none;
+        }
+        @media (max-width: 640px) {
+          .mm3d-canvas-wrap { height: 390px; }
+        }
+        .mm3d-overlay-hint {
+          position: absolute;
+          left: 12px;
+          bottom: 10px;
+          font-size: 11px;
+          color: rgba(255, 255, 255, 0.65);
+          background: rgba(0, 0, 0, 0.52);
+          padding: 4px 10px;
+          border-radius: 999px;
+          backdrop-filter: blur(4px);
+          pointer-events: none;
+        }
+        .mm3d-loading {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          background: rgba(9, 13, 22, 0.85);
+          z-index: 5;
+          font-size: 14px;
+          font-weight: bold;
+          color: #00d2ff;
+        }
+        .mm3d-toolbar {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          align-items: center;
+          margin-bottom: 10px;
+        }
+        .mm3d-pill {
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          color: #e2e8f0;
+          padding: 7px 12px;
+          border-radius: 999px;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          transition: all 0.18s ease;
+        }
+        .mm3d-pill:hover {
+          background: rgba(0, 210, 255, 0.16);
+          border-color: rgba(0, 210, 255, 0.45);
+          transform: translateY(-1px);
+        }
+        .mm3d-pill.active {
+          background: linear-gradient(135deg, #00d2ff, #0284c7);
+          color: #04101c;
+          border-color: transparent;
+          box-shadow: 0 4px 14px rgba(0, 210, 255, 0.35);
+        }
+        .mm3d-pill.fun {
+          background: rgba(253, 224, 71, 0.12);
+          border-color: rgba(253, 224, 71, 0.4);
+          color: #fde047;
+        }
+        .mm3d-pill.fun:hover {
+          background: rgba(253, 224, 71, 0.25);
+        }
+        .mm3d-legend {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-top: 10px;
+        }
+        .mm3d-legend-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 11.5px;
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 999px;
+          padding: 4px 10px;
+          color: #cbd5e1;
+        }
+        .mm3d-dot {
+          width: 9px;
+          height: 9px;
+          border-radius: 50%;
+          display: inline-block;
+        }
+      </style>
+
+      <div style="max-width:1100px; margin:0 auto; padding:20px;">
+        <!-- 🗿 3D 旅立ちモアイ モニュメント -->
+        <div class="mm3d-card">
+          <div class="mm3d-header">
+            <div>
+              <div style="font-size:11px; letter-spacing:2px; color:#00d2ff; font-weight:800; text-transform:uppercase;">KANAZAWA MOATARO ARCHIVE 3D</div>
+              <h2 style="font-size:22px; margin-top:2px; display:flex; align-items:center; gap:8px;">🗿 世に送り出したモアイ 3Dモニュメント</h2>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <label style="font-size:11.5px; color:rgba(255,255,255,0.65); display:inline-flex; align-items:center; gap:6px; background:rgba(0,0,0,0.35); padding:5px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.1);">
+                POS導入前の累計(任意):
+                <input id="mm3d-legacy-offset" type="number" min="0" max="2000" placeholder="0" style="width:68px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#fff; border-radius:5px; padding:3px 6px; font-size:12px; text-align:right;">体
+              </label>
+              <button type="button" id="mm3d-btn-screenshot" class="mm3d-pill" title="現在の3D画面をPNG画像で保存">📸 記念撮影</button>
+            </div>
+          </div>
+
+          <!-- KPI & ランドマーク換算 -->
+          <div class="mm3d-kpi-row">
+            <div class="mm3d-kpi-box">
+              <div style="font-size:12px; opacity:0.7; margin-bottom:4px;">🚀 累計 旅立ちモアイ数</div>
+              <div style="display:flex; align-items:baseline; gap:6px;">
+                <span id="mm3d-total-count" class="mm3d-kpi-num">---</span>
+                <span style="font-size:14px; font-weight:bold; color:#94a3b8;">体</span>
+              </div>
+              <div id="mm3d-count-sub" style="font-size:11px; color:rgba(255,255,255,0.6); margin-top:4px;">集計中...</div>
+            </div>
+            <div class="mm3d-kpi-box" style="flex: 2 1 320px;">
+              <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px;">
+                <span style="font-size:12px; opacity:0.7;">📏 縦に積み上げたら… (1体7.5cm換算)</span>
+                <span id="mm3d-height-meters" style="font-size:22px; font-weight:900; color:#fde047;">0.0m</span>
+              </div>
+              <div id="mm3d-landmark-status" style="font-size:12.5px; font-weight:bold; color:#e2e8f0; margin-bottom:6px;">計算中...</div>
+              <div style="width:100%; height:8px; background:rgba(255,255,255,0.1); border-radius:999px; overflow:hidden;">
+                <div id="mm3d-landmark-bar" style="width:0%; height:100%; background:linear-gradient(90deg, #00d2ff, #34d399, #fde047); transition:width 0.5s ease;"></div>
+              </div>
+              <div id="mm3d-landmark-hint" style="font-size:11px; color:#34d399; margin-top:5px;"></div>
+            </div>
+          </div>
+
+          <!-- 積み方フォーメーション切替 -->
+          <div class="mm3d-toolbar">
+            <span style="font-size:11px; color:rgba(255,255,255,0.5); font-weight:bold;">積み方:</span>
+            <button type="button" class="mm3d-pill active" data-mm3d-formation="pyramid">🏛️ ピラミッド</button>
+            <button type="button" class="mm3d-pill" data-mm3d-formation="tower">🗼 バベルの塔</button>
+            <button type="button" class="mm3d-pill" data-mm3d-formation="army">🏟️ モアイ兵馬俑</button>
+            <button type="button" class="mm3d-pill" data-mm3d-formation="mound">🏔️ ジャラジャラ山盛り</button>
+            <button type="button" class="mm3d-pill" data-mm3d-formation="planet">🪐 モアイ惑星</button>
+          </div>
+
+          <!-- 3D ビューポート -->
+          <div id="moai-monument-canvas-wrap" class="mm3d-canvas-wrap">
+            <div id="mm3d-loading-overlay" class="mm3d-loading">
+              <div style="font-size:32px;">🗿</div>
+              <div id="mm3d-loading-text">おすわりモアイ 3Dモニュメントを起動準備中...</div>
+            </div>
+            <div class="mm3d-overlay-hint">🖱️ ドラッグで360°回転 ／ ホイールで拡大縮小 ／ ダブルクリックでモアイ爆発！</div>
+          </div>
+
+          <!-- アクション・カラー・お遊び増量バー -->
+          <div class="mm3d-toolbar" style="justify-content:space-between;">
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <button type="button" id="mm3d-btn-drop" class="mm3d-pill">🌧️ もう一回降らせる</button>
+              <button type="button" id="mm3d-btn-explode" class="mm3d-pill">💥 爆発＆再集合</button>
+              <button type="button" id="mm3d-btn-autorotate" class="mm3d-pill active">🔄 自動回転</button>
+              <button type="button" id="mm3d-btn-wave" class="mm3d-pill active">🌊 ぷるぷる</button>
+              <span style="width:1px; height:18px; background:rgba(255,255,255,0.12); margin:0 2px;"></span>
+              <button type="button" class="mm3d-pill active" data-mm3d-color="strata">🎨 イベント地層色</button>
+              <button type="button" class="mm3d-pill" data-mm3d-color="original">🪨 リアル石像色</button>
+              <button type="button" class="mm3d-pill" data-mm3d-color="rainbow">🌈 レインボー</button>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <button type="button" id="mm3d-btn-add10" class="mm3d-pill fun">＋10体落とす</button>
+              <button type="button" id="mm3d-btn-add100" class="mm3d-pill fun">＋100体！</button>
+              <button type="button" id="mm3d-btn-to1000" class="mm3d-pill fun">👑 1,000体見てみる</button>
+              <button type="button" id="mm3d-btn-reset-sim" class="mm3d-pill" style="display:none; border-color:#fb7185; color:#fb7185;">↩ 実数に戻す</button>
+            </div>
+          </div>
+
+          <!-- イベント別 地層内訳 -->
+          <div id="mm3d-event-legend" class="mm3d-legend"></div>
+        </div>
+
         <h2 style="margin-bottom:20px; display:flex; align-items:center; gap:10px;">📊 プレイ・アクセス統計</h2>
         
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:20px; margin-bottom:30px;">
@@ -1853,6 +2086,40 @@
       </div>
     </div>
 
+    <!-- Event-Specific Variant Selection Modal (イベント別 出品バリエーション選択) -->
+    <div id="event-variant-selector-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:2600; align-items:center; justify-content:center; padding:16px;" onclick="if(event.target===this) closeEventVariantSelectorModal()">
+      <div style="background:var(--panel-bg); width:100%; max-width:520px; border-radius:14px; padding:20px; border:1px solid var(--accent); max-height:88vh; display:flex; flex-direction:column; box-shadow:0 16px 42px rgba(0,0,0,0.85);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:10px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <img id="ev-var-modal-img" src="" style="width:46px; height:46px; border-radius:8px; object-fit:cover; background:#222;">
+            <div>
+              <h3 id="ev-var-modal-title" style="margin:0; font-size:15px; color:#fff;"></h3>
+              <div id="ev-var-modal-subtitle" style="font-size:11px; color:var(--accent); margin-top:2px;">このイベントに出品するバリエーションを選択</div>
+            </div>
+          </div>
+          <button type="button" style="background:none; border:none; color:#fff; font-size:22px; cursor:pointer; padding:4px 8px;" onclick="closeEventVariantSelectorModal()">✕</button>
+        </div>
+        <div style="font-size:11px; color:rgba(255,255,255,0.72); background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.22); border-radius:8px; padding:8px 10px; margin-bottom:10px; line-height:1.45;">
+          チェックを外したバリエーションは、このイベントの<strong>在庫一覧・シミュレーション・製造計画・レジ・お品書き</strong>から非表示になります（他のイベントには影響しません）。
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" onclick="selectAllEventVariantDraft('all')" class="btn" style="font-size:11px; padding:5px 10px; background:rgba(0,210,255,0.14); border:1px solid rgba(0,210,255,0.38); color:var(--accent);">✅ すべて選択</button>
+          <button type="button" onclick="selectAllEventVariantDraft('base')" class="btn" style="font-size:11px; padding:5px 10px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.38); color:#fbbf24;">🔹 無印（通常版）のみ</button>
+          <button type="button" onclick="selectAllEventVariantDraft('nonzero')" class="btn" style="font-size:11px; padding:5px 10px; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.38); color:#34d399;">📦 必要数または在庫ありのみ</button>
+        </div>
+        <div id="ev-var-modal-list" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:2px 0;">
+          <!-- Populated dynamically -->
+        </div>
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.1); display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <span id="ev-var-modal-count" style="font-size:12px; color:rgba(255,255,255,0.75); font-weight:bold;"></span>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn" onclick="closeEventVariantSelectorModal()" style="background:rgba(255,255,255,0.08); color:#ddd; padding:8px 14px;">キャンセル</button>
+            <button type="button" class="btn btn-primary" onclick="saveEventVariantSelection()" style="padding:8px 18px; font-weight:bold;">💾 この内容で保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Exhibition Edit Modal -->
     <div id="exhibition-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:2000; align-items:center; justify-content:center; padding:20px;">
       <div style="background:var(--panel-bg); width:100%; max-width:450px; border-radius:12px; padding:20px; border:1px solid var(--accent); max-height:90vh; overflow-y:auto;">
@@ -2361,9 +2628,16 @@
         </div>
 
         <!-- Stock Toolbar for Classic Card View -->
-        <div id="stock-toolbar-panel" style="display:none; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-          <button class="btn" onclick="toggleAllVariantExpand('stock', true)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#ddd; font-size:11px; padding:4px 8px;">▼ バリエーション全展開</button>
-          <button class="btn" onclick="toggleAllVariantExpand('stock', false)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#ddd; font-size:11px; padding:4px 8px;">▶ 全折りたたみ</button>
+        <div id="stock-toolbar-panel" style="display:none; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+          <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#fff; cursor:pointer; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.45); padding:5px 10px; border-radius:6px; font-weight:bold;" title="シミュレーションで準備必要数が0の作品・バリエーションを非表示にします（設定は自動保存）">
+            <input type="checkbox" id="stock-hide-zero-req" checked onchange="toggleHideZeroReq(this.checked)" style="width:15px; height:15px; accent-color:#f59e0b; cursor:pointer;">
+            <span>🙈 予定なし(必要数0)を隠す</span>
+            <span id="stock-hidden-zero-badge" style="display:none; font-size:10px; background:rgba(245,158,11,0.28); color:#fde68a; padding:1px 6px; border-radius:10px;"></span>
+          </label>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button class="btn" onclick="toggleAllVariantExpand('stock', true)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#ddd; font-size:11px; padding:4px 8px;">▼ バリエーション全展開</button>
+            <button class="btn" onclick="toggleAllVariantExpand('stock', false)" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#ddd; font-size:11px; padding:4px 8px;">▶ 全折りたたみ</button>
+          </div>
         </div>
 
         <!-- Classic Card Inventory List (Hidden by default, toggled via '🃏 従来カード表示') -->
@@ -2433,6 +2707,12 @@
               <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#fff; cursor:pointer; background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.35); padding:5px 10px; border-radius:6px; font-weight:bold;">
                 <input type="checkbox" id="multi-agg-unfinished-only" onchange="renderMultiEventAggregation()" style="width:15px; height:15px; accent-color:#3b82f6; cursor:pointer;">
                 <span>未完了のみ表示</span>
+              </label>
+
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#fff; cursor:pointer; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.45); padding:5px 10px; border-radius:6px; font-weight:bold;" title="シミュレーションで準備必要数が0の作品・バリエーションを一覧から隠します（設定は自動保存）">
+                <input type="checkbox" id="multi-agg-hide-zero-req" checked onchange="toggleHideZeroReq(this.checked)" style="width:15px; height:15px; accent-color:#f59e0b; cursor:pointer;">
+                <span>🙈 予定なし(必要数0)を隠す</span>
+                <span id="multi-agg-hidden-zero-badge" style="display:none; font-size:10px; background:rgba(245,158,11,0.28); color:#fde68a; padding:1px 6px; border-radius:10px;"></span>
               </label>
 
               <div style="display:flex; align-items:center; gap:5px;">
@@ -3168,13 +3448,12 @@
     </section>
   </div>
 
-  <script>
-    document.write('<script src="data.js?v=' + Date.now() + '"><\/script>');
-  </script>
+  <script src="data.js"></script>
+  <script src="images/thumbs/thumb_map.js"></script>
   <script type="module">
-    // Trigger deploy: 2026-07-05 20:45
+    // Trigger deploy: 2026-12-03
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-    import { getFirestore, doc, onSnapshot, setDoc, updateDoc, arrayUnion, getDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+    import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc, onSnapshot, setDoc, updateDoc, arrayUnion, getDoc, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
     import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
     import { getDatabase, ref as refDB, get as getDB } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 
@@ -3188,7 +3467,15 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
+    let db;
+    try {
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+      });
+    } catch (e) {
+      console.warn("Firestore persistent cache fallback:", e);
+      db = getFirestore(app);
+    }
     const auth = getAuth(app);
     const provider = new GoogleAuthProvider();
 
@@ -3273,6 +3560,7 @@
     window.productNamesData = {};
     window.currentCatalogFilter = 'all';
     window.eventProductsData = {}; // { eventKey: [ids] }
+    window.eventVariantsData = {}; // { eventKey: { parentId: [skuId, ...] } }
     window.eventConfigData = {};   // { eventKey: { visible: bool } }
     window.topicsMasterData = {};  // { id: { title, desc, icon, isBuiltin, builtinType } }
     window.eventTopicsData = {};   // { eventKey: [ids] }
@@ -3290,11 +3578,16 @@
     let cart = {}; // { productId: qty }
     let currentEditingProductId = null;
     let unsubInventory = null;
+    let unsubInventoryLog = null;
     let unsubSales = null;
     let unsubSelection = null;
     let unsubConfig = null;
     let unsubSimulation = null;
     let unsubLock = null;
+    let globalListenersInitialized = false;
+    let globalStaticSettingsListened = false;
+    let activeSysTabId = 'pos';
+    let isCheckingOut = false;
     let hiddenProductsData = {};
     let salesRecordsCache = []; // 購入履歴のキャッシュ（修正・削除用）
     let lastSalesRecords = [];
@@ -3409,24 +3702,43 @@
         }
       }
 
+      activeSysTabId = tabId;
       document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
       document.querySelectorAll('.sys-tab-btn').forEach(el => el.classList.remove('active'));
       document.getElementById(`${tabId}-view`).classList.add('active');
-      document.querySelector(`.sys-tab-btn[onclick="switchSysTab('${tabId}')"]`).classList.add('active');
+      const tabBtn = document.querySelector(`.sys-tab-btn[onclick="switchSysTab('${tabId}')"]`);
+      if (tabBtn) tabBtn.classList.add('active');
       
-      if (tabId === 'stats' && window.updateStats) {
-        window.updateStats();
-      }
-      if (tabId === 'simulation' && window.renderSimulation) {
+      if (tabId === 'pos') {
+        renderPOS();
+      } else if (tabId === 'dashboard' && window.renderSalesDashboard) {
+        window.renderSalesDashboard();
+      } else if (tabId === 'settings') {
+        renderSettings();
+        if (window.renderProductionPlans && typeof currentSettingsSubTab !== 'undefined' && currentSettingsSubTab === 'production') {
+          window.renderProductionPlans();
+        }
+        if (window.renderMultiEventAggregation && typeof currentSettingsSubTab !== 'undefined' && currentSettingsSubTab === 'multi-agg') {
+          window.renderMultiEventAggregation();
+        }
+      } else if (tabId === 'price-settings' && window.renderPriceSettings) {
+        window.renderPriceSettings();
+      } else if (tabId === 'selection') {
+        renderSelection();
+      } else if (tabId === 'stats') {
+        syncAllExhibitionSales();
+        if (window.updateStats) window.updateStats();
+        import('./moai_monument_3d.js?v=1')
+          .then((mod) => mod.default.mount({ db, doc, getDoc }))
+          .catch((err) => console.error('[MoaiMonument3D] Load failed:', err));
+      } else if (tabId === 'simulation' && window.renderSimulation) {
         window.renderSimulation();
-      }
-      if (tabId === 'topics' && window.renderTopics) {
+      } else if (tabId === 'topics' && window.renderTopics) {
         window.renderTopics();
-      }
-      if (tabId === 'exhibition' && window.renderExhibitions) {
-        window.renderExhibitions();
-      }
-      if (tabId === 'catalog' && window.renderCatalogView) {
+      } else if (tabId === 'exhibition') {
+        syncAllExhibitionSales();
+        if (window.renderExhibitions) window.renderExhibitions();
+      } else if (tabId === 'catalog' && window.renderCatalogView) {
         window.renderCatalogView();
       }
     };
@@ -3448,9 +3760,18 @@
         document.getElementById('app-container').style.display = 'flex';
         document.getElementById('user-email').textContent = user.email;
         
-        // Global Listeners
+        // Global Listeners (register once per session to prevent duplicate streams)
+        if (globalListenersInitialized) {
+          listenToEventData();
+          return;
+        }
+        globalListenersInitialized = true;
         onSnapshot(doc(db, "settings", "event_products"), (snap) => {
           if (snap.exists()) eventProductsData = snap.data();
+          renderAll();
+        });
+        onSnapshot(doc(db, "settings", "event_variants"), (snap) => {
+          window.eventVariantsData = snap.exists() ? (snap.data() || {}) : {};
           renderAll();
         });
         onSnapshot(doc(db, "settings", "event_config"), (snap) => {
@@ -3527,7 +3848,9 @@
         onSnapshot(doc(db, "settings", "exhibition_plans"), (snap) => {
           if (snap.exists()) window.exhibitionPlansData = snap.data();
           else window.exhibitionPlansData = {};
-          syncAllExhibitionSales();
+          if (activeSysTabId === 'exhibition' || activeSysTabId === 'stats') {
+            syncAllExhibitionSales();
+          }
           renderAll();
         });
 
@@ -3556,15 +3879,16 @@
         onSnapshot(doc(db, "settings", "production_plans"), (snap) => {
           if (snap.exists()) window.productionPlansData = snap.data();
           else window.productionPlansData = {};
-          if (typeof window.renderProductionPlans === "function") window.renderProductionPlans();
-
-          // 🚀 製造計画の変更（追加・移動・数量変更・削除）を検知し、自動でミッションシステムへ連動・生成
-          if (window._mfgAutoSyncTimer) clearTimeout(window._mfgAutoSyncTimer);
-          window._mfgAutoSyncTimer = setTimeout(() => {
-            if (typeof window.syncMfgToMissionSystem === "function") {
-              window.syncMfgToMissionSystem("week", null, { silent: true });
-            }
-          }, 1500);
+          if (activeSysTabId === 'settings' && typeof currentSettingsSubTab !== 'undefined' && currentSettingsSubTab === 'production') {
+            if (typeof window.renderProductionPlans === "function") window.renderProductionPlans();
+            // 🚀 製造計画の変更を検知し、製造画面表示中のみミッションシステムへ連動
+            if (window._mfgAutoSyncTimer) clearTimeout(window._mfgAutoSyncTimer);
+            window._mfgAutoSyncTimer = setTimeout(() => {
+              if (typeof window.syncMfgToMissionSystem === "function") {
+                window.syncMfgToMissionSystem("week", null, { silent: true });
+              }
+            }, 1500);
+          }
         });
 
         // 🔄 Sync Multi-Event Aggregation Configuration (Cross-device & persistent)
@@ -3666,7 +3990,7 @@
             }
           }
 
-          if (typeof window.renderCatalogView === 'function') window.renderCatalogView();
+          if (activeSysTabId === 'catalog' && typeof window.renderCatalogView === 'function') window.renderCatalogView();
           if (typeof renderAll === 'function') renderAll();
         });
 
@@ -3677,16 +4001,38 @@
       }
     });
 
-    function renderAll() {
-      renderPOS();
-      renderSettings();
-      if(window.renderPriceSettings) window.renderPriceSettings();
-      renderSelection();
-      if(window.renderSimulation) window.renderSimulation();
-      if(window.renderTopics) window.renderTopics();
-      if(window.renderExhibitions) window.renderExhibitions();
-      if(window.renderProductionPlans) window.renderProductionPlans();
-      if(window.renderMultiEventAggregation && currentSettingsSubTab === 'multi-agg') window.renderMultiEventAggregation();
+    let _renderAllTimer = null;
+    function renderAll(forceAll = false) {
+      if (_renderAllTimer) clearTimeout(_renderAllTimer);
+      _renderAllTimer = setTimeout(() => {
+        _renderAllTimer = null;
+        if (forceAll || activeSysTabId === 'pos') renderPOS();
+        if (forceAll || activeSysTabId === 'settings') {
+          renderSettings();
+          if (window.renderProductionPlans && typeof currentSettingsSubTab !== 'undefined' && currentSettingsSubTab === 'production') {
+            window.renderProductionPlans();
+          }
+          if (window.renderMultiEventAggregation && typeof currentSettingsSubTab !== 'undefined' && currentSettingsSubTab === 'multi-agg') {
+            window.renderMultiEventAggregation();
+          }
+        }
+        if (forceAll || activeSysTabId === 'price-settings') {
+          if (window.renderPriceSettings) window.renderPriceSettings();
+        }
+        if (forceAll || activeSysTabId === 'selection') renderSelection();
+        if (forceAll || activeSysTabId === 'simulation') {
+          if (window.renderSimulation) window.renderSimulation();
+        }
+        if (forceAll || activeSysTabId === 'topics') {
+          if (window.renderTopics) window.renderTopics();
+        }
+        if (forceAll || activeSysTabId === 'exhibition') {
+          if (window.renderExhibitions) window.renderExhibitions();
+        }
+        if (forceAll || activeSysTabId === 'catalog') {
+          if (window.renderCatalogView) window.renderCatalogView();
+        }
+      }, 40);
     }
 
     function updateVisibilityUI() {
@@ -3755,8 +4101,8 @@
       updateVisibilityUI();
 
       if (unsubInventory) unsubInventory();
+      if (unsubInventoryLog) unsubInventoryLog();
       if (unsubSales) unsubSales();
-      if (unsubInventory) unsubInventory(); // Keep structure
       if (unsubSimulation) unsubSimulation();
       if (unsubLock) unsubLock();
 
@@ -3791,81 +4137,81 @@
         }
         
         loadPatternToUI(currentPatternId);
-        renderSettings(); // Re-render to show adopted quantities
+        if (activeSysTabId === 'settings') renderSettings(); // Re-render only when settings tab active
         if (window.updateAchievementRate) {
           window.updateAchievementRate();
         }
       });
 
-      // Listen to stock for global toggle and manual status
-      onSnapshot(doc(db, "settings", "stock"), (docSnap) => {
-        if (docSnap.exists()) {
-          stockData = docSnap.data();
-          const toggleEl = document.getElementById('global-stock-toggle');
-          if (toggleEl) toggleEl.checked = stockData._displayStock !== false;
-          renderSettings();
-        }
-      });
+      // Global static settings listeners (attach ONCE, never leak on event switch!)
+      if (!globalStaticSettingsListened) {
+        globalStaticSettingsListened = true;
+        onSnapshot(doc(db, "settings", "stock"), (docSnap) => {
+          if (docSnap.exists()) {
+            stockData = docSnap.data();
+            const toggleEl = document.getElementById('global-stock-toggle');
+            if (toggleEl) toggleEl.checked = stockData._displayStock !== false;
+            if (activeSysTabId === 'settings') renderSettings();
+          }
+        });
 
-      // Listen to hidden products
-      onSnapshot(doc(db, "settings", "hidden_products"), (docSnap) => {
-        hiddenProductsData = docSnap.exists() ? docSnap.data() : {};
-        renderSettings();
-      });
+        onSnapshot(doc(db, "settings", "hidden_products"), (docSnap) => {
+          hiddenProductsData = docSnap.exists() ? docSnap.data() : {};
+          if (activeSysTabId === 'settings') renderSettings();
+        });
 
-      // Listen to badges for Recommend status
-      onSnapshot(doc(db, "settings", "badges"), (docSnap) => {
-        if (docSnap.exists()) {
-          badgesData = docSnap.data();
-          renderSettings();
-        }
-      });
+        onSnapshot(doc(db, "settings", "badges"), (docSnap) => {
+          if (docSnap.exists()) {
+            badgesData = docSnap.data();
+            if (activeSysTabId === 'settings') renderSettings();
+          }
+        });
 
-      // Listen to descriptions
-      onSnapshot(doc(db, "settings", "descriptions"), (docSnap) => {
-        if (docSnap.exists()) {
-          descriptionsData = docSnap.data();
-          renderSettings();
-        }
-      });
+        onSnapshot(doc(db, "settings", "descriptions"), (docSnap) => {
+          if (docSnap.exists()) {
+            descriptionsData = docSnap.data();
+            if (activeSysTabId === 'settings') renderSettings();
+          }
+        });
 
-      // Listen to announcements
-      onSnapshot(doc(db, "settings", "announcements"), (docSnap) => {
-        if (docSnap.exists()) {
-          announcementsData = docSnap.data();
-          renderSettings();
-        }
-      });
+        onSnapshot(doc(db, "settings", "announcements"), (docSnap) => {
+          if (docSnap.exists()) {
+            announcementsData = docSnap.data();
+            if (activeSysTabId === 'settings') renderSettings();
+          }
+        });
+      }
 
-      // Listen to specific event's inventory logs (settings/inventory_log_kurima)
-      onSnapshot(doc(db, "settings", "inventory_log_" + currentEventKey), (docSnap) => {
+      // Listen to specific event's inventory logs (properly unsubscribed on event switch)
+      unsubInventoryLog = onSnapshot(doc(db, "settings", "inventory_log_" + currentEventKey), (docSnap) => {
         const logContainer = document.getElementById('dash-inventory-log');
-        logContainer.innerHTML = '';
+        if (!logContainer) return;
         if (docSnap.exists()) {
           const records = docSnap.data().records || [];
           const sortedRecords = [...records].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-          
-          sortedRecords.forEach(r => {
-            const timeStr = new Date(r.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-            const qtyStr = r.qty > 0 ? `+${r.qty}` : `${r.qty}`;
-            const color = r.qty > 0 ? 'var(--success)' : 'var(--danger)';
-            
-            logContainer.innerHTML += `
-              <div class="history-card">
-                <div class="history-main">
-                  <div class="history-time">${timeStr}</div>
-                  <div class="history-items">${r.productName}</div>
-                  <div class="history-tags">
-                    <span class="history-tag" style="background:rgba(255,255,255,0.2);">${r.reason}</span>
+          if (sortedRecords.length === 0) {
+            logContainer.innerHTML = '<div style="color:rgba(255,255,255,0.5);">履歴がありません</div>';
+          } else {
+            logContainer.innerHTML = sortedRecords.map(r => {
+              const timeStr = new Date(r.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+              const qtyStr = r.qty > 0 ? `+${r.qty}` : `${r.qty}`;
+              const color = r.qty > 0 ? 'var(--success)' : 'var(--danger)';
+              return `
+                <div class="history-card">
+                  <div class="history-main">
+                    <div class="history-time">${timeStr}</div>
+                    <div class="history-items">${r.productName}</div>
+                    <div class="history-tags">
+                      <span class="history-tag" style="background:rgba(255,255,255,0.2);">${r.reason}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="history-amount" style="color:${color}; font-size:20px;">${qtyStr}個</div>
                   </div>
                 </div>
-                <div>
-                  <div class="history-amount" style="color:${color}; font-size:20px;">${qtyStr}個</div>
-                </div>
-              </div>
-            `;
-          });
-          if (sortedRecords.length === 0) logContainer.innerHTML = '<div style="color:rgba(255,255,255,0.5);">履歴がありません</div>';
+              `;
+            }).join('');
+          }
         } else {
           logContainer.innerHTML = '<div style="color:rgba(255,255,255,0.5);">履歴がありません</div>';
         }
@@ -4497,12 +4843,42 @@
       const products = getActiveProducts(true);
       const adoptedPatId = currentSimulationData?.activePatternId;
       const adoptedPrepMap = (adoptedPatId && currentSimulationData?.patterns?.[adoptedPatId]?.prepQty) ? currentSimulationData.patterns[adoptedPatId].prepQty : {};
+      if (window.syncHideZeroReqCheckboxes) window.syncHideZeroReqCheckboxes();
+      const hideZeroReq = window.getHideZeroReqSetting ? window.getHideZeroReqSetting() : false;
+      let hiddenZeroCards = 0;
+      let hiddenZeroSkus = 0;
+      let renderedCardCount = 0;
       
       products.forEach(p => {
-        const vars = window.getProductVariants ? window.getProductVariants(p.id, false) : [];
+        const allMasterVars = window.getProductVariants ? window.getProductVariants(p.id, false) : [];
+        const vars = window.getEventProductVariants ? window.getEventProductVariants(p.id, currentEventKey, false) : allMasterVars;
         const hasVars = vars.length > 0;
+        const isVarFiltered = allMasterVars.length > 0 && vars.length < allMasterVars.length;
+
+        // Filter out zero-prep products / variants when toggle is ON
+        let visibleVars = vars;
+        if (hideZeroReq) {
+          if (hasVars) {
+            visibleVars = vars.filter(v => window.getSkuSimQty(adoptedPrepMap, p.id, v) > 0);
+            const hiddenInThisCard = vars.length - visibleVars.length;
+            hiddenZeroSkus += hiddenInThisCard;
+            if (visibleVars.length === 0) {
+              hiddenZeroCards++;
+              return;
+            }
+          } else {
+            const targetPrepCheck = Number(adoptedPrepMap[p.id]) || 0;
+            if (targetPrepCheck <= 0) {
+              hiddenZeroCards++;
+              hiddenZeroSkus++;
+              return;
+            }
+          }
+        }
+        renderedCardCount++;
+
         const inv = hasVars
-          ? window.getParentInventorySummary(inventoryData, p.id)
+          ? window.getParentInventorySummary(inventoryData, p.id, currentEventKey)
           : (inventoryData[p.id] || { price: 0, initial: 0, current: 0 });
         
         // Badge cycling styles
@@ -4591,7 +4967,8 @@
             </div>
           `;
         } else {
-          const skuRows = vars.map(v => {
+          const hiddenSkuCountInCard = vars.length - visibleVars.length;
+          const skuRows = visibleVars.map(v => {
             const vInv = window.getSkuInventory(inventoryData, p.id, v);
             const vPrep = window.getSkuSimQty(adoptedPrepMap, p.id, v);
             const vShortage = Math.max(0, vPrep - vInv.current);
@@ -4635,10 +5012,13 @@
 
           stockControlsHtml = `
             <div style="margin-top:8px;">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <button type="button" onclick="toggleSingleVariantExpand('stock', '${p.id}')" style="background:rgba(0,210,255,0.1); border:1px solid rgba(0,210,255,0.3); color:var(--accent); font-size:11px; font-weight:bold; padding:4px 10px; border-radius:6px; cursor:pointer;">
-                  ${isExpanded ? '▼ バリエーション別在庫を折りたたむ' : `▶ バリエーション別在庫を展開 (${vars.length}種)`}
-                </button>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <button type="button" onclick="toggleSingleVariantExpand('stock', '${p.id}')" style="background:rgba(0,210,255,0.1); border:1px solid rgba(0,210,255,0.3); color:var(--accent); font-size:11px; font-weight:bold; padding:4px 10px; border-radius:6px; cursor:pointer;">
+                    ${isExpanded ? '▼ バリエーション別在庫を折りたたむ' : `▶ バリエーション別在庫を展開 (${visibleVars.length}種)`}
+                  </button>
+                  ${hiddenSkuCountInCard > 0 ? `<span style="font-size:11px; color:#fde68a; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.35); padding:2px 8px; border-radius:10px;">🙈 予定なし ${hiddenSkuCountInCard}種を非表示中</span>` : ''}
+                </div>
                 <button type="button" onclick="resetProductInventory('${p.id}')" style="padding:4px 8px; border:1px solid var(--danger); border-radius:4px; background:none; color:var(--danger); font-size:10px; cursor:pointer;">全種0リセット</button>
               </div>
               <div class="sku-sublist-box" style="display:${isExpanded ? 'flex' : 'none'};">
@@ -4656,8 +5036,13 @@
                 <div class="settings-info">
                   <div class="settings-name" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                     <span>${(p.name || p.id || '').replace(/\n/g, ' ')}</span>
+                    ${allMasterVars.length > 0 ? `
+                      <span class="variant-badge-pill" onclick="openEventVariantSelectorModal('${p.id}')" style="${isVarFiltered ? 'background:rgba(245,158,11,0.2); border-color:#f59e0b; color:#fbbf24;' : ''}" title="このイベントに出品するバリエーションを変更">
+                        ✅ 出品バリエ (${vars.length}/${allMasterVars.length}種)
+                      </span>
+                    ` : ''}
                     <span class="variant-badge-pill" onclick="openVariantManagerModal('${p.id}')" title="バリエーション（衣装・色など）を追加・編集">
-                      🎨 ${hasVars ? `バリエーション (${vars.length}種)` : '＋バリエーション追加'}
+                      🎨 ${allMasterVars.length > 0 ? 'マスター管理' : '＋バリエーション追加'}
                     </span>
                   </div>
                   <div style="font-size:14px; font-weight:bold; margin-top:4px; color:var(--accent);">
@@ -4696,6 +5081,27 @@
           </div>
         `;
       });
+
+      const stockHiddenBadge = document.getElementById('stock-hidden-zero-badge');
+      if (stockHiddenBadge) {
+        if (hideZeroReq && hiddenZeroSkus > 0) {
+          stockHiddenBadge.style.display = 'inline-block';
+          stockHiddenBadge.textContent = `${hiddenZeroSkus}件非表示`;
+        } else {
+          stockHiddenBadge.style.display = 'none';
+        }
+      }
+      if (renderedCardCount === 0 && hideZeroReq && hiddenZeroCards > 0) {
+        list.innerHTML = `
+          <div style="text-align:center; padding:42px 20px; background:rgba(245,158,11,0.08); border:1px dashed rgba(245,158,11,0.4); border-radius:12px; color:rgba(255,255,255,0.85);">
+            <div style="font-size:28px; margin-bottom:8px;">🙈</div>
+            <div style="font-size:14px; font-weight:bold; margin-bottom:6px;">シミュレーションの必要数が 0 の作品・バリエーション（${hiddenZeroSkus}件）を非表示にしています</div>
+            <div style="font-size:12px; opacity:0.7; margin-bottom:14px;">必要数がまだ未設定のイベントや、全件確認したい場合は下のボタンから表示できます。</div>
+            <button type="button" class="btn" onclick="toggleHideZeroReq(false)" style="background:rgba(245,158,11,0.22); border:1px solid #f59e0b; color:#fde68a; font-weight:bold; padding:8px 16px;">👁️ 予定なしも含めてすべて表示する</button>
+          </div>
+        `;
+      }
+
       if (typeof window.renderMultiEventAggregation === 'function' && currentSettingsSubTab === 'multi-agg') {
         window.renderMultiEventAggregation();
       }
@@ -4977,32 +5383,37 @@
     function renderPOS() {
       const grid = document.getElementById('pos-grid');
       if (!grid) return;
-      grid.innerHTML = '';
       // レジ画面も「管理用（初期並び順）」で表示
       const products = getActiveProducts(true);
       
-      products.forEach(p => {
-        const vars = window.getProductVariants ? window.getProductVariants(p.id, false) : [];
+      const htmlParts = products.map(p => {
+        const vars = window.getEventProductVariants ? window.getEventProductVariants(p.id, currentEventKey, false) : (window.getProductVariants ? window.getProductVariants(p.id, false) : []);
         const hasVars = vars.length > 0;
         const inv = hasVars
-          ? window.getParentInventorySummary(inventoryData, p.id)
+          ? window.getParentInventorySummary(inventoryData, p.id, currentEventKey)
           : (inventoryData[p.id] || { price: 0, current: 0 });
         const price = inv.price;
         const stock = inv.current;
-        const varBadge = hasVars
+        const varBadge = vars.length > 1
           ? `<div style="position:absolute; top:6px; right:6px; background:rgba(0,210,255,0.9); color:#000; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,0.5);">🎨 ${vars.length}種</div>`
-          : '';
+          : (vars.length === 1 && window.isEventVariantsFiltered && window.isEventVariantsFiltered(p.id, currentEventKey)
+              ? `<div style="position:absolute; top:6px; right:6px; background:rgba(245,158,11,0.9); color:#000; font-size:9px; font-weight:bold; padding:2px 6px; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,0.5);">${vars[0].name}</div>`
+              : '');
+        const rawImg = p.image || window.NO_IMAGE_PLACEHOLDER || '';
+        const thumbImg = window.getThumbUrl ? window.getThumbUrl(rawImg) : rawImg;
+        const safeRaw = String(rawImg).replace(/'/g, "\\'");
         
-        grid.innerHTML += `
+        return `
           <div class="pos-item" style="position:relative;" onclick="handlePosItemClick('${p.id}')" oncontextmenu="event.preventDefault(); promptEditProductName('${p.id}');" title="左クリック: カート追加 / 右クリック: 作品名編集">
             ${varBadge}
-            <img src="${p.image}" alt="">
+            <img src="${thumbImg}" loading="lazy" decoding="async" alt="" onerror="if(this.dataset.fb!=='1'){this.dataset.fb='1';this.src='${safeRaw}';}else{this.src=window.NO_IMAGE_PLACEHOLDER||'';}">
             <div class="pos-item-name">${(p.name || p.id || '').replace(/\n/g, '<br>')}</div>
             <div class="pos-item-price">¥${price}${hasVars && inv.hasPriceDiff ? '〜' : ''}</div>
             <div class="pos-item-stock">残: ${stock}</div>
           </div>
         `;
       });
+      grid.innerHTML = htmlParts.join('');
       updateCartUI();
       if (currentPosPickerParentId) {
         renderPosVariantPickerItems(currentPosPickerParentId);
@@ -5016,9 +5427,11 @@
         alert("レジがロックされています。解除してから操作してください。");
         return;
       }
-      const vars = window.getProductVariants ? window.getProductVariants(pId, false) : [];
-      if (vars.length > 0) {
+      const vars = window.getEventProductVariants ? window.getEventProductVariants(pId, currentEventKey, false) : (window.getProductVariants ? window.getProductVariants(pId, false) : []);
+      if (vars.length > 1) {
         openPosVariantPicker(pId);
+      } else if (vars.length === 1) {
+        addToCart(vars[0].skuId);
       } else {
         addToCart(pId);
       }
@@ -5046,7 +5459,7 @@
     function renderPosVariantPickerItems(pId) {
       const listEl = document.getElementById('pos-picker-list');
       if (!listEl) return;
-      const vars = window.getProductVariants ? window.getProductVariants(pId, false) : [];
+      const vars = window.getEventProductVariants ? window.getEventProductVariants(pId, currentEventKey, false) : (window.getProductVariants ? window.getProductVariants(pId, false) : []);
       listEl.innerHTML = vars.map(v => {
         const vInv = window.getSkuInventory(inventoryData, pId, v);
         const inCart = cart[v.skuId] || 0;
@@ -5155,8 +5568,26 @@
       document.getElementById('cart-total-price').textContent = `¥${total.toLocaleString()}`;
     };
 
+    function showPosQuickToast(msg, isError = false) {
+      let el = document.getElementById('pos-quick-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'pos-quick-toast';
+        el.style.cssText = 'position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:99999; padding:12px 20px; border-radius:10px; font-size:14px; font-weight:bold; box-shadow:0 8px 24px rgba(0,0,0,0.6); pointer-events:none; transition:opacity 0.2s;';
+        document.body.appendChild(el);
+      }
+      el.style.background = isError ? '#7f1d1d' : '#14532d';
+      el.style.border = isError ? '1px solid #ef4444' : '1px solid #22c55e';
+      el.style.color = '#fff';
+      el.textContent = msg;
+      el.style.opacity = '1';
+      if (window._posToastTimer) clearTimeout(window._posToastTimer);
+      window._posToastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+    }
+
     window.checkout = async (method) => {
       if (!auth.currentUser) return;
+      if (isCheckingOut) return;
       if (registerLocked) {
         alert("レジがロックされています。解除してから操作してください。");
         return;
@@ -5166,9 +5597,6 @@
       const products = window.getFullMasterProducts(window.customProductsData);
       let subtotalAmount = 0;
       const items = [];
-      let newInventory = { ...inventoryData };
-      let newStockStatus = {}; // Update settings/stock for catalog.html badges
-      const touchedParents = new Set();
 
       for (const id of Object.keys(cart)) {
         const qty = cart[id];
@@ -5176,8 +5604,8 @@
         const parentId = parsed.parentId;
         const skuObj = parsed.skuObj;
         const inv = skuObj
-          ? window.getSkuInventory(newInventory, parentId, skuObj)
-          : newInventory[id];
+          ? window.getSkuInventory(inventoryData, parentId, skuObj)
+          : inventoryData[id];
         if (!inv || inv.current < qty) {
           return alert("在庫エラーが発生しました。リロードしてください。");
         }
@@ -5194,31 +5622,7 @@
           price: inv.price
         });
         subtotalAmount += inv.price * qty;
-        
-        newInventory[id] = {
-          price: inv.price,
-          initial: inv.initial,
-          current: inv.current - qty
-        };
-        touchedParents.add(parentId);
       }
-
-      touchedParents.forEach(parentId => {
-        const hasVars = window.hasVariants && window.hasVariants(parentId);
-        if (hasVars) {
-          const sumInv = window.getParentInventorySummary(newInventory, parentId);
-          newInventory[parentId] = { price: sumInv.price, initial: sumInv.initial, current: sumInv.current };
-        }
-        const pInv = newInventory[parentId] || { initial: 0, current: 0 };
-        const ratio = pInv.current / (pInv.initial || 1);
-        if (pInv.current <= 0) {
-          newStockStatus[parentId] = 'soldout';
-        } else if (ratio <= 0.3) {
-          newStockStatus[parentId] = 'few';
-        } else {
-          newStockStatus[parentId] = 'onsale';
-        }
-      });
 
       const discount = parseInt(document.getElementById('cust-discount').value) || 0;
       let totalAmount = subtotalAmount - discount;
@@ -5231,7 +5635,9 @@
       };
       const memo = document.getElementById('cust-memo').value.trim();
 
+      const txId = 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       const saleRecord = {
+        txId,
         timestamp: new Date().toISOString(),
         items,
         totalAmount,
@@ -5241,24 +5647,60 @@
         paymentMethod: method
       };
 
+      isCheckingOut = true;
       try {
-        // 1. Add to sales (safe path settings/sales_eventId)
-        const salesDocRef = doc(db, "settings", "sales_" + currentEventKey);
-        try {
-          await updateDoc(salesDocRef, { records: arrayUnion(saleRecord) });
-        } catch(e) {
-          await setDoc(salesDocRef, { records: [saleRecord] });
-        }
-        
-        // 2. Update inventory (safe path settings/inventory_eventId)
-        await setDoc(doc(db, "settings", "inventory_" + currentEventKey), newInventory);
-        
-        // 3. Update stock badges (safe path settings/stock)
-        await setDoc(doc(db, "settings", "stock"), newStockStatus, { merge: true });
+        // Atomic idempotent transaction: safe even when used concurrently with register.html
+        const evKey = currentEventKey;
+        const stockStatus = await runTransaction(db, async (tx) => {
+          const salesRef = doc(db, "settings", "sales_" + evKey);
+          const invRef = doc(db, "settings", "inventory_" + evKey);
+          const [salesSnap, invSnap] = await Promise.all([tx.get(salesRef), tx.get(invRef)]);
 
-        alert("決済完了しました！");
-        
-        // Reset Cart and Form
+          const existingRecords = salesSnap.exists() ? (salesSnap.data().records || []) : [];
+          if (existingRecords.some(r => r.txId && r.txId === txId)) {
+            return {};
+          }
+
+          const curInv = invSnap.exists() ? { ...invSnap.data() } : { ...inventoryData };
+          const touchedParents = new Set();
+          for (const line of items) {
+            const parsed = window.parseSkuId ? window.parseSkuId(line.id) : { parentId: line.id, skuObj: null };
+            const curEntry = parsed.skuObj
+              ? window.getSkuInventory(curInv, parsed.parentId, parsed.skuObj)
+              : (curInv[line.id] || { price: line.price, initial: 0, current: 0 });
+            curInv[line.id] = {
+              ...curEntry,
+              price: curEntry.price !== undefined ? curEntry.price : line.price,
+              initial: curEntry.initial || 0,
+              current: Math.max(0, (curEntry.current || 0) - line.qty)
+            };
+            touchedParents.add(parsed.parentId);
+          }
+
+          const newStockStatus = {};
+          touchedParents.forEach(parentId => {
+            if (window.hasVariants && window.hasVariants(parentId)) {
+              const sumInv = window.getParentInventorySummary(curInv, parentId);
+              curInv[parentId] = { ...(curInv[parentId] || {}), price: sumInv.price, initial: sumInv.initial, current: sumInv.current };
+            }
+            const pInv = curInv[parentId] || { initial: 0, current: 0 };
+            const ratio = pInv.current / (pInv.initial || 1);
+            if (pInv.current <= 0) newStockStatus[parentId] = 'soldout';
+            else if (ratio <= 0.3) newStockStatus[parentId] = 'few';
+            else newStockStatus[parentId] = 'onsale';
+          });
+
+          tx.set(salesRef, { records: [...existingRecords, saleRecord] }, { merge: true });
+          tx.set(invRef, curInv);
+          return newStockStatus;
+        });
+
+        // Best-effort catalog badge update (non-blocking)
+        if (stockStatus && Object.keys(stockStatus).length > 0) {
+          setDoc(doc(db, "settings", "stock"), stockStatus, { merge: true }).catch(() => {});
+        }
+
+        // Reset Cart and Form immediately
         cart = {};
         document.getElementById('cust-gender').value = '';
         document.getElementById('cust-age').value = '';
@@ -5266,9 +5708,12 @@
         document.getElementById('cust-discount').value = '0';
         document.getElementById('cust-memo').value = '';
         updateCartUI();
+        showPosQuickToast(`✅ 決済完了 ¥${totalAmount.toLocaleString()}！`);
       } catch(e) {
         console.error(e);
-        alert("エラーが発生しました。");
+        showPosQuickToast("⚠️ 決済エラーが発生しました。会場では「⚡会場爆速レジ」のご利用を推奨します。", true);
+      } finally {
+        isCheckingOut = false;
       }
     };
 
@@ -6129,6 +6574,24 @@
 
         const cardPadding = selectionSortMode ? '14px' : '10px';
         const isPrintSelected = printSelection.includes(p.id);
+        const allProductVars = window.getProductVariants ? window.getProductVariants(p.id, false) : [];
+        const hasMasterVars = allProductVars.length > 0;
+        const selectedEventVars = hasMasterVars && window.getEventProductVariants
+          ? window.getEventProductVariants(p.id, currentEventKey, false)
+          : allProductVars;
+        const isVarFiltered = hasMasterVars && selectedEventVars.length < allProductVars.length;
+        const variantSelectBtnHtml = hasMasterVars ? `
+          <button type="button"
+                  onclick="event.stopPropagation(); openEventVariantSelectorModal('${p.id}')"
+                  style="width:100%; margin-top:6px; padding:5px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:4px;
+                         background:${!isChecked ? 'rgba(255,255,255,0.05)' : (isVarFiltered ? 'rgba(245,158,11,0.2)' : 'rgba(0,210,255,0.14)')};
+                         border:1px solid ${!isChecked ? 'rgba(255,255,255,0.15)' : (isVarFiltered ? '#f59e0b' : 'rgba(0,210,255,0.45)')};
+                         color:${!isChecked ? 'rgba(255,255,255,0.55)' : (isVarFiltered ? '#fbbf24' : 'var(--accent)')};"
+                  title="このイベントに出品するバリエーションを個別に選択します">
+            <span>🎨 ${isVarFiltered ? `出品: ${selectedEventVars.length}/${allProductVars.length}種` : `全${allProductVars.length}種`}</span>
+            <span style="font-size:10px; opacity:0.85;">選択 ▾</span>
+          </button>
+        ` : '';
 
         // 誤消去防止：並べ替えモード中はカード余白クリックで出品を絶対に外さない！
         const cardClickAction = selectionSortMode ? '' : `onclick="toggleSelection('${p.id}')"`;
@@ -6182,6 +6645,7 @@
               ${sortControls}
             </div>
             <div style="font-size:${selectionSortMode ? '14px' : '12px'}; margin-top:10px; font-weight:${selectionSortMode ? 'bold' : 'normal'}; height:36px; overflow:hidden; color:${isChecked ? 'white' : 'rgba(255,255,255,0.4)'}">${p.isDev ? '❓ ' : ''}${(p.name || p.id || '').replace(/\n/g, ' ')}</div>
+            ${variantSelectBtnHtml}
             ${selectionSortMode && isChecked ? `
               <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; padding-top:4px; border-top:1px dashed rgba(255,255,255,0.1);">
                 <span style="font-size:11px; color:var(--accent); font-weight:bold;">✋ 掴んでドラッグ移動</span>
@@ -6271,6 +6735,9 @@
       if (!auth.currentUser) return;
       try {
         await setDoc(doc(db, "settings", "event_products"), eventProductsData, { merge: true });
+        if (window.eventVariantsData && window.eventVariantsData[currentEventKey]) {
+          await setDoc(doc(db, "settings", "event_variants"), { [currentEventKey]: window.eventVariantsData[currentEventKey] }, { merge: true });
+        }
         alert("出品作品の選択内容を保存しました。");
         renderAll();
       } catch(e) { console.error(e); alert("保存に失敗しました。"); }
@@ -7951,8 +8418,10 @@
       const products = getActiveProducts(true);
       
       products.forEach(p => {
-        const vars = window.getProductVariants ? window.getProductVariants(p.id, false) : [];
+        const allMasterVars = window.getProductVariants ? window.getProductVariants(p.id, false) : [];
+        const vars = window.getEventProductVariants ? window.getEventProductVariants(p.id, currentEventKey, false) : allMasterVars;
         const hasVars = vars.length > 0;
+        const isVarFiltered = allMasterVars.length > 0 && vars.length < allMasterVars.length;
         const isExpanded = window.variantExpandState?.sim?.[p.id] !== false;
 
         if (!hasVars) {
@@ -8061,7 +8530,10 @@
                   <div>
                     <div style="font-weight:bold; font-size:14px; margin-bottom:4px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                       <span>${(p.name || p.id || '').replace(/\n/g, ' ')}</span>
-                      <span class="variant-badge-pill" onclick="openVariantManagerModal('${p.id}')">🎨 バリエーション管理 (${vars.length}種)</span>
+                      <span class="variant-badge-pill" onclick="openEventVariantSelectorModal('${p.id}')" style="${isVarFiltered ? 'background:rgba(245,158,11,0.2); border-color:#f59e0b; color:#fbbf24;' : ''}" title="このイベントに出品するバリエーションを変更">
+                        ✅ 出品バリエ (${vars.length}/${allMasterVars.length}種)
+                      </span>
+                      <span class="variant-badge-pill" onclick="openVariantManagerModal('${p.id}')" title="マスターのバリエーションを編集">🎨 管理</span>
                     </div>
                     <div style="font-size:12px; display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
                       <span style="color:var(--accent);">基準¥${pInv.price.toLocaleString()}</span>
@@ -8190,7 +8662,7 @@
         const pSubEl = document.getElementById(`prep-subtotal-${parentId}`);
         if (pSubEl) pSubEl.textContent = `¥${simSum.prepAmount.toLocaleString()}`;
 
-        const vars = window.getProductVariants(parentId, false);
+        const vars = window.getEventProductVariants ? window.getEventProductVariants(parentId, currentEventKey, false) : window.getProductVariants(parentId, false);
         let totalShortage = 0;
         vars.forEach(v => {
           const vInv = window.getSkuInventory(inventoryData, parentId, v);
@@ -8991,7 +9463,7 @@
       
       products.forEach(p => {
         const inv = inventoryData[p.id] || { price: p.price || 0 };
-        const vars = window.getProductVariants ? window.getProductVariants(p.id, false) : [];
+        const vars = window.getEventProductVariants ? window.getEventProductVariants(p.id, currentEventKey, false) : (window.getProductVariants ? window.getProductVariants(p.id, false) : []);
         const hasVars = vars.length > 0;
 
         // 作品図鑑（マスター）から現在の基準価格を取得
@@ -10660,6 +11132,260 @@
       return window.getProductVariants(parentId, false).length > 0;
     };
 
+    // Event-specific variant selection helpers (settings/event_variants)
+    window.isSkuSelectedInEvent = (evKey, parentId, skuId) => {
+      const targetEv = evKey || currentEventKey;
+      const selIds = window.eventProductsData?.[targetEv];
+      if (Array.isArray(selIds) && !selIds.includes(parentId)) return false;
+      const evVarMap = window.eventVariantsData?.[targetEv];
+      const allowed = evVarMap ? evVarMap[parentId] : undefined;
+      if (!Array.isArray(allowed)) return true; // Unconfigured = all active variants enabled
+      return allowed.includes(skuId);
+    };
+
+    window.getEventProductVariants = (parentId, eventKey = null, includeInactive = false) => {
+      const allVars = window.getProductVariants(parentId, includeInactive);
+      if (allVars.length === 0) return [];
+      const targetEv = eventKey || currentEventKey;
+      const evVarMap = window.eventVariantsData?.[targetEv];
+      const allowed = evVarMap ? evVarMap[parentId] : undefined;
+      if (!Array.isArray(allowed)) return allVars;
+      return allVars.filter(v => allowed.includes(v.skuId));
+    };
+
+    window.getMultiEventProductVariants = (parentId, eventKeys = []) => {
+      const allVars = window.getProductVariants(parentId, false);
+      if (allVars.length === 0) return [];
+      const keys = (Array.isArray(eventKeys) && eventKeys.length > 0) ? eventKeys : [currentEventKey];
+      return allVars.filter(v => keys.some(evKey => window.isSkuSelectedInEvent(evKey, parentId, v.skuId)));
+    };
+
+    window.isEventVariantsFiltered = (parentId, eventKey = null) => {
+      const targetEv = eventKey || currentEventKey;
+      const allVars = window.getProductVariants(parentId, false);
+      if (allVars.length === 0) return false;
+      const evVars = window.getEventProductVariants(parentId, targetEv, false);
+      return evVars.length < allVars.length;
+    };
+
+    // Persistent toggle: Hide items/variants with 0 required prep quantity in Inventory screens
+    const HIDE_ZERO_REQ_STORAGE_KEY = 'moai_pos_hide_zero_req_v1';
+    window.getHideZeroReqSetting = () => {
+      try {
+        const val = localStorage.getItem(HIDE_ZERO_REQ_STORAGE_KEY);
+        return val === null ? true : val !== 'false'; // Default ON for clean inventory view
+      } catch (e) {
+        return true;
+      }
+    };
+    window.syncHideZeroReqCheckboxes = () => {
+      const checked = window.getHideZeroReqSetting();
+      const cbAgg = document.getElementById('multi-agg-hide-zero-req');
+      const cbStock = document.getElementById('stock-hide-zero-req');
+      if (cbAgg) cbAgg.checked = checked;
+      if (cbStock) cbStock.checked = checked;
+    };
+    window.toggleHideZeroReq = (checked) => {
+      const nextVal = Boolean(checked);
+      try {
+        localStorage.setItem(HIDE_ZERO_REQ_STORAGE_KEY, nextVal ? 'true' : 'false');
+      } catch (e) {}
+      window.syncHideZeroReqCheckboxes();
+      if (typeof renderSettings === 'function') renderSettings();
+      if (typeof window.renderMultiEventAggregation === 'function' && currentSettingsSubTab === 'multi-agg') {
+        window.renderMultiEventAggregation();
+      }
+    };
+
+    // Event-Specific Variant Selector Modal Logic
+    let evVarModalParentId = null;
+    let evVarModalDraftSet = new Set();
+
+    window.openEventVariantSelectorModal = (parentId) => {
+      const allVars = window.getProductVariants(parentId, false);
+      if (allVars.length === 0) {
+        alert('この作品にはまだバリエーションが登録されていません。');
+        return;
+      }
+      evVarModalParentId = parentId;
+      const evVars = window.getEventProductVariants(parentId, currentEventKey, false);
+      evVarModalDraftSet = new Set(evVars.map(v => v.skuId));
+
+      const allMaster = window.getFullMasterProducts ? window.getFullMasterProducts(window.customProductsData) : MASTER_PRODUCTS;
+      const p = allMaster.find(x => x.id === parentId) || { id: parentId, name: parentId };
+      const allEvents = window.getAllEvents ? window.getAllEvents(eventConfigData) : {};
+      const evLabel = allEvents[currentEventKey]?.label || currentEventKey;
+
+      const imgEl = document.getElementById('ev-var-modal-img');
+      const titleEl = document.getElementById('ev-var-modal-title');
+      const subEl = document.getElementById('ev-var-modal-subtitle');
+      if (imgEl) imgEl.src = p.image || window.NO_IMAGE_PLACEHOLDER || '';
+      if (titleEl) titleEl.textContent = (p.name || p.id || '').replace(/\n/g, ' ');
+      if (subEl) subEl.textContent = `📅 ${evLabel} に出品するバリエーションを選択`;
+
+      renderEventVariantSelectorModalList();
+      const modal = document.getElementById('event-variant-selector-modal');
+      if (modal) modal.style.display = 'flex';
+    };
+
+    window.closeEventVariantSelectorModal = () => {
+      evVarModalParentId = null;
+      const modal = document.getElementById('event-variant-selector-modal');
+      if (modal) modal.style.display = 'none';
+    };
+
+    function renderEventVariantSelectorModalList() {
+      const listEl = document.getElementById('ev-var-modal-list');
+      const countEl = document.getElementById('ev-var-modal-count');
+      if (!listEl || !evVarModalParentId) return;
+
+      const allVars = window.getProductVariants(evVarModalParentId, false);
+      const adoptedPatId = currentSimulationData?.activePatternId;
+      const adoptedPrepMap = (adoptedPatId && currentSimulationData?.patterns?.[adoptedPatId]?.prepQty)
+        ? currentSimulationData.patterns[adoptedPatId].prepQty
+        : (preparationQuantities || {});
+
+      listEl.innerHTML = allVars.map(v => {
+        const checked = evVarModalDraftSet.has(v.skuId);
+        const vInv = window.getSkuInventory(inventoryData, evVarModalParentId, v);
+        const vPrep = window.getSkuSimQty(adoptedPrepMap, evVarModalParentId, v);
+        const thumb = v.image || (Array.isArray(v.images) && v.images[0]) || '';
+        return `
+          <label onclick="toggleEventVariantDraft('${v.skuId}'); return false;" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; cursor:pointer; background:${checked ? 'rgba(0,210,255,0.12)' : 'rgba(255,255,255,0.03)'}; border:1.5px solid ${checked ? 'var(--accent)' : 'rgba(255,255,255,0.1)'}; transition:all 0.12s;">
+            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+              <input type="checkbox" ${checked ? 'checked' : ''} style="width:18px; height:18px; accent-color:var(--accent); cursor:pointer; pointer-events:none; flex-shrink:0;">
+              ${thumb ? `<img src="${thumb}" style="width:36px; height:36px; border-radius:6px; object-fit:cover; background:#222; flex-shrink:0;">` : ''}
+              <div style="min-width:0;">
+                <div style="font-weight:bold; font-size:13px; color:${checked ? '#fff' : 'rgba(255,255,255,0.55)'};">
+                  ${v.isBase ? '🔹' : '🔸'} ${v.name}
+                  ${v.statusNote ? `<span style="font-size:10px; background:rgba(243,156,18,0.2); color:#f39c12; padding:1px 5px; border-radius:6px; margin-left:4px;">${v.statusNote}</span>` : ''}
+                </div>
+                <div style="font-size:11px; color:rgba(255,255,255,0.6); margin-top:2px; display:flex; gap:10px; flex-wrap:wrap;">
+                  <span>¥${(vInv.price || 0).toLocaleString()}</span>
+                  <span>現在庫: <strong style="color:${(vInv.current || 0) > 0 ? '#34d399' : 'rgba(255,255,255,0.5)'};">${vInv.current || 0}</strong></span>
+                  <span>シミュ必要数: <strong style="color:${vPrep > 0 ? '#fbbf24' : 'rgba(255,255,255,0.5)'};">${vPrep}</strong></span>
+                </div>
+              </div>
+            </div>
+            <span style="font-size:11px; font-weight:bold; color:${checked ? 'var(--accent)' : 'rgba(255,255,255,0.35)'}; white-space:nowrap;">
+              ${checked ? '出品する' : '非表示'}
+            </span>
+          </label>
+        `;
+      }).join('');
+
+      if (countEl) {
+        countEl.textContent = `選択中: ${evVarModalDraftSet.size} / ${allVars.length} 種`;
+      }
+    }
+
+    window.toggleEventVariantDraft = (skuId) => {
+      if (evVarModalDraftSet.has(skuId)) evVarModalDraftSet.delete(skuId);
+      else evVarModalDraftSet.add(skuId);
+      renderEventVariantSelectorModalList();
+    };
+
+    window.selectAllEventVariantDraft = (mode) => {
+      if (!evVarModalParentId) return;
+      const allVars = window.getProductVariants(evVarModalParentId, false);
+      const adoptedPatId = currentSimulationData?.activePatternId;
+      const adoptedPrepMap = (adoptedPatId && currentSimulationData?.patterns?.[adoptedPatId]?.prepQty)
+        ? currentSimulationData.patterns[adoptedPatId].prepQty
+        : (preparationQuantities || {});
+
+      if (mode === 'all') {
+        evVarModalDraftSet = new Set(allVars.map(v => v.skuId));
+      } else if (mode === 'base') {
+        const baseVar = allVars.find(v => v.isBase) || allVars[0];
+        evVarModalDraftSet = new Set(baseVar ? [baseVar.skuId] : []);
+      } else if (mode === 'nonzero') {
+        const nonZero = allVars.filter(v => {
+          const vInv = window.getSkuInventory(inventoryData, evVarModalParentId, v);
+          const vPrep = window.getSkuSimQty(adoptedPrepMap, evVarModalParentId, v);
+          return (vPrep > 0) || ((vInv.current || 0) > 0);
+        });
+        evVarModalDraftSet = new Set(nonZero.map(v => v.skuId));
+      }
+      renderEventVariantSelectorModalList();
+    };
+
+    window.saveEventVariantSelection = async () => {
+      if (!evVarModalParentId) return;
+      const parentId = evVarModalParentId;
+      const allVars = window.getProductVariants(parentId, false);
+      const selectedSkuIds = allVars.filter(v => evVarModalDraftSet.has(v.skuId)).map(v => v.skuId);
+
+      if (selectedSkuIds.length === 0) {
+        if (!confirm('すべてのバリエーションが未選択です。\nこの作品自体を今回のイベント出品から外しますか？')) {
+          return;
+        }
+        // Uncheck parent product from event selection
+        const allEvents = window.getAllEvents(eventConfigData);
+        let selectedIds = eventProductsData[currentEventKey];
+        if (!selectedIds) {
+          selectedIds = (allEvents[currentEventKey]?.products || []).map(p => p.id);
+        } else {
+          selectedIds = [...selectedIds];
+        }
+        const idx = selectedIds.indexOf(parentId);
+        if (idx !== -1) selectedIds.splice(idx, 1);
+        eventProductsData[currentEventKey] = selectedIds;
+
+        const nextEvMap = { ...(window.eventVariantsData?.[currentEventKey] || {}) };
+        delete nextEvMap[parentId];
+        window.eventVariantsData = { ...(window.eventVariantsData || {}), [currentEventKey]: nextEvMap };
+
+        if (auth.currentUser) {
+          try {
+            await setDoc(doc(db, "settings", "event_products"), { [currentEventKey]: selectedIds }, { merge: true });
+            await setDoc(doc(db, "settings", "event_variants"), { [currentEventKey]: nextEvMap }, { merge: true });
+          } catch (e) { console.error(e); }
+        }
+        closeEventVariantSelectorModal();
+        renderAll(true);
+        return;
+      }
+
+      // Ensure parent product is selected in event_products when saving variants
+      const allEvents = window.getAllEvents(eventConfigData);
+      let selectedIds = eventProductsData[currentEventKey];
+      if (!selectedIds) {
+        selectedIds = (allEvents[currentEventKey]?.products || []).map(p => p.id);
+      } else {
+        selectedIds = [...selectedIds];
+      }
+      let parentAdded = false;
+      if (!selectedIds.includes(parentId)) {
+        selectedIds.push(parentId);
+        eventProductsData[currentEventKey] = selectedIds;
+        parentAdded = true;
+      }
+
+      const nextEvMap = { ...(window.eventVariantsData?.[currentEventKey] || {}) };
+      if (selectedSkuIds.length === allVars.length) {
+        // All selected -> keep clean (default = all)
+        delete nextEvMap[parentId];
+      } else {
+        nextEvMap[parentId] = selectedSkuIds;
+      }
+      window.eventVariantsData = { ...(window.eventVariantsData || {}), [currentEventKey]: nextEvMap };
+
+      if (auth.currentUser) {
+        try {
+          await setDoc(doc(db, "settings", "event_variants"), { [currentEventKey]: nextEvMap }, { merge: true });
+          if (parentAdded) {
+            await setDoc(doc(db, "settings", "event_products"), { [currentEventKey]: selectedIds }, { merge: true });
+          }
+        } catch (e) {
+          console.error(e);
+          alert('バリエーション選択の保存に失敗しました。');
+          return;
+        }
+      }
+      closeEventVariantSelectorModal();
+      renderAll(true);
+    };
+
     window.parseSkuId = (id) => {
       if (!id || typeof id !== 'string' || !id.includes('__')) {
         return { parentId: id, skuId: null, skuObj: null };
@@ -10717,13 +11443,14 @@
     };
 
     // Sum inventory across all active SKUs for a parent product (never double-counting parent entry)
-    window.getParentInventorySummary = (invMap, parentId) => {
+    window.getParentInventorySummary = (invMap, parentId, eventKey = null) => {
       const map = invMap || {};
-      const vars = window.getProductVariants(parentId, false);
-      if (vars.length === 0) {
+      const allMasterVars = window.getProductVariants(parentId, false);
+      if (allMasterVars.length === 0) {
         const d = map[parentId] || { price: 0, initial: 0, current: 0, finishing: 0 };
         return { price: d.price || 0, initial: d.initial || 0, current: d.current || 0, finishing: Number(d.finishing) || 0, hasPriceDiff: false };
       }
+      const vars = window.getEventProductVariants ? window.getEventProductVariants(parentId, eventKey, false) : allMasterVars;
       let totalInitial = 0;
       let totalCurrent = 0;
       let totalFinishing = 0;
@@ -10735,7 +11462,9 @@
         totalFinishing += (vInv.finishing || 0);
         if (vInv.price > 0) prices.push(vInv.price);
       });
-      const parentBasePrice = map[parentId]?.price || (prices.length > 0 ? Math.min(...prices) : 0);
+      const parentBasePrice = (vars.length === 1 && prices.length === 1)
+        ? prices[0]
+        : (map[parentId]?.price || (prices.length > 0 ? Math.min(...prices) : 0));
       const hasPriceDiff = prices.length > 1 && Math.min(...prices) !== Math.max(...prices);
       return {
         price: parentBasePrice,
@@ -10761,9 +11490,9 @@
     };
 
     // Sum simulation & preparation quantities and amounts across active SKUs for a parent product
-    window.getParentSimSummary = (simMap, prepMap, invMap, parentId) => {
-      const vars = window.getProductVariants(parentId, false);
-      if (vars.length === 0) {
+    window.getParentSimSummary = (simMap, prepMap, invMap, parentId, eventKey = null) => {
+      const allMasterVars = window.getProductVariants(parentId, false);
+      if (allMasterVars.length === 0) {
         const pInv = (invMap && invMap[parentId]) || { price: 0 };
         const sQ = Number(simMap && simMap[parentId]) || 0;
         const pQ = Number(prepMap && prepMap[parentId]) || 0;
@@ -10774,6 +11503,7 @@
           prepAmount: pQ * (pInv.price || 0)
         };
       }
+      const vars = window.getEventProductVariants ? window.getEventProductVariants(parentId, eventKey, false) : allMasterVars;
       let totalSimQty = 0;
       let totalPrepQty = 0;
       let totalSimAmt = 0;
@@ -13817,16 +14547,20 @@
 
       allMaster.forEach((p, mIdx) => {
         const cleanParentName = (p.name || p.id || '').replace(/\n/g, ' ');
-        const vars = window.getProductVariants(p.id, false);
+        const allMasterVars = window.getProductVariants(p.id, false);
+        const vars = allMasterVars.length > 0
+          ? (window.getMultiEventProductVariants ? window.getMultiEventProductVariants(p.id, multiAggSelectedEvents) : allMasterVars)
+          : [];
         const isSelectedInAnyEvent = multiAggSelectedEvents.some(evKey => {
           const selIds = window.eventProductsData?.[evKey];
           return !selIds || selIds.includes(p.id);
         });
 
-        if (vars.length > 0) {
+        if (allMasterVars.length > 0) {
           vars.forEach((v, vIdx) => {
             let totalReq = 0;
             multiAggSelectedEvents.forEach(evKey => {
+              if (window.isSkuSelectedInEvent && !window.isSkuSelectedInEvent(evKey, p.id, v.skuId)) return;
               const prepMap = getEventAdoptedPrepMap(evKey);
               totalReq += window.getSkuSimQty(prepMap, p.id, v);
             });
