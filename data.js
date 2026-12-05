@@ -805,7 +805,10 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
 
   (baseProducts || []).forEach(orig => {
     if (!orig) return;
+    const isParentHidden = Boolean(hiddenMap[orig.id]);
+    if (!isPreviewMode && isParentHidden) return;
     const p = { ...orig };
+    if (isParentHidden) p._isCatalogHidden = true;
     const wData = wmMap[p.id] || {};
 
     // works_master側の明示的な画像設定（imageConfigured）があれば反映。それ以外はorig.image（正規マスター画像）を最優先で維持！
@@ -840,10 +843,16 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
 
     // イベント別バリエーション選択（event_variants）が設定されている場合は絞り込む
     const allowedSkuIds = (evVarMap && Array.isArray(evVarMap[p.id])) ? evVarMap[p.id] : null;
-    const activeVars = allowedSkuIds
+    const eventSelectedVars = allowedSkuIds
       ? allActiveVars.filter(v => allowedSkuIds.includes(v.skuId))
       : allActiveVars;
-    const isEventVarFiltered = Boolean(allowedSkuIds && allActiveVars.length > 0 && activeVars.length < allActiveVars.length);
+    const isEventVarFiltered = Boolean(allowedSkuIds && allActiveVars.length > 0 && eventSelectedVars.length < allActiveVars.length);
+
+    // お品書き個別非公開（SKU単位の非表示）を適用（プレビューモード時はフラグ付きで表示）
+    const activeVars = isPreviewMode
+      ? eventSelectedVars.map(v => hiddenMap[v.skuId] ? { ...v, _isCatalogHidden: true } : v)
+      : eventSelectedVars.filter(v => !hiddenMap[v.skuId]);
+    const isCatalogSkuFiltered = !isPreviewMode && activeVars.length < eventSelectedVars.length;
 
     const baseVar = activeVars.find(v => v.isBase) || null;
     const nonBaseVars = activeVars.filter(v => !v.isBase);
@@ -856,9 +865,10 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
         ? 'タンクトップやVネック・袖付きなど、いろんな肌着を着こなすおすわりモアイペン立てシリーズ。\n詳細画面で各肌着バリエーションの写真や在庫状況をご確認いただけます。'
         : (p.desc || '')));
 
-      // 1. 通常版（無印）カード（イベント選択で通常版が除外されていない場合のみ表示）
-      if (!isEventVarFiltered || baseVar) {
+      // 1. 通常版（無印）カード（イベント選択・お品書き非公開で通常版が除外されていない場合のみ表示）
+      if ((!isEventVarFiltered && !isCatalogSkuFiltered) || baseVar) {
         p.baseSkuId = baseVar ? baseVar.skuId : `${p.id}__base`;
+        if (isPreviewMode && (isParentHidden || hiddenMap[p.baseSkuId])) p._isCatalogHidden = true;
         p.linkedVariantGroupId = groupId;
         p.linkedVariantGroupTitle = groupTitle.replace(/\n/g, ' ');
         p.linkedVariantCount = nonBaseVars.length;
@@ -898,6 +908,7 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
           id: groupId,
           parentProductId: p.id,
           isVariantGroupCard: true,
+          _isCatalogHidden: Boolean(isParentHidden || hiddenMap[groupId]),
           linkedBaseProductId: p.id,
           linkedBaseProductTitle: (p.name || '').replace(/\n/g, ' '),
           name: groupTitle,
@@ -914,8 +925,9 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
       }
     } else if (displayMode === 'individual_cards' && nonBaseVars.length > 0) {
       // 各バリエーション単独カード表示モード（通常版＋各バリエーションを独立カードとして一覧に並べる）
-      if (!isEventVarFiltered || baseVar) {
+      if ((!isEventVarFiltered && !isCatalogSkuFiltered) || baseVar) {
         p.baseSkuId = baseVar ? baseVar.skuId : `${p.id}__base`;
+        if (isPreviewMode && (isParentHidden || hiddenMap[p.baseSkuId])) p._isCatalogHidden = true;
         expanded.push(p);
       }
       nonBaseVars.forEach(v => {
@@ -929,6 +941,7 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
           baseSkuId: v.skuId,
           parentProductId: p.id,
           isStandaloneVariantCard: true,
+          _isCatalogHidden: Boolean(isParentHidden || hiddenMap[v.skuId]),
           name: `${(p.name || '').replace(/\n/g, ' ')}\n(${v.name})`,
           image: v.image || wData.catalogGroupImage || p.image,
           images: vImgs,
@@ -938,6 +951,7 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
     } else if (displayMode === 'base_only') {
       // 通常版のみお品書きに表示（バリエーションはPOS管理のみ）
       if (baseVar) p.baseSkuId = baseVar.skuId;
+      if (isCatalogSkuFiltered && !baseVar && eventSelectedVars.some(v => v.isBase)) return;
       expanded.push(p);
     } else if (activeVars.length > 1) {
       // 1枠統合モード（親カード内で通常版＋各バリエーションを切替）
@@ -954,6 +968,9 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
       });
       if (mergedImgs.length > 1) p.images = mergedImgs;
       expanded.push(p);
+    } else if (isCatalogSkuFiltered && eventSelectedVars.length > 0 && activeVars.length === 0) {
+      // すべてのバリエーションがお品書き非公開に設定されている場合は非表示
+      return;
     } else {
       expanded.push(p);
     }

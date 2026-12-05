@@ -2618,19 +2618,30 @@
     document.write('<script src="data.js?v=' + Date.now() + '"><\/script>');
   </script>
   <script>
+    window.getMergedCatalogHiddenMap = function(evKey) {
+      const targetEv = evKey || (typeof currentEventKey !== 'undefined' ? currentEventKey : null);
+      const map = { ...(window.hiddenProductsData || {}) };
+      const evList = (targetEv && window.eventCatalogHiddenData) ? window.eventCatalogHiddenData[targetEv] : null;
+      if (Array.isArray(evList)) {
+        evList.forEach(id => { if (id) map[id] = true; });
+      }
+      return map;
+    };
+
     window.getAllAvailableProducts = function() {
       if (window.currentRenderedProducts && window.currentRenderedProducts.length > 0) {
         return window.currentRenderedProducts;
       }
+      const hiddenMap = (typeof IS_PREVIEW_MODE !== 'undefined' && IS_PREVIEW_MODE) ? {} : window.getMergedCatalogHiddenMap();
       if (typeof window.getFullMasterProducts === 'function') {
-        const full = window.getFullMasterProducts(window.customProductsData);
+        const full = window.getFullMasterProducts(window.customProductsData).filter(p => !hiddenMap[p.id]);
         if (full && full.length > 0) return full;
       }
       if (typeof MASTER_PRODUCTS !== 'undefined' && MASTER_PRODUCTS.length > 0) {
         return MASTER_PRODUCTS.map((m, i) => ({
           ...m,
           id: m.id || (m.image ? m.image.split('/').pop().split('.')[0] : "item_" + i)
-        }));
+        })).filter(p => !hiddenMap[p.id]);
       }
       return window.catalogProducts || [];
     };
@@ -2658,6 +2669,7 @@
     window.eventProductsData = {};
     window.eventConfigData = {};
     window.hiddenProductsData = {};
+    window.eventCatalogHiddenData = {};
     window.productNamesData = {};
 
     // Preview mode: ?preview=moai2024 shows all products including hidden
@@ -3151,12 +3163,13 @@ ${variantSelectorHtml}
             .map(id => allMaster.find(p => p.id === id))
             .filter(p => p !== undefined);
         }
+        const mergedHiddenMap = window.getMergedCatalogHiddenMap(currentEventKey);
         if (!IS_PREVIEW_MODE) {
-          products = products.filter(p => !window.hiddenProductsData[p.id]);
+          products = products.filter(p => !mergedHiddenMap[p.id]);
         }
         if (typeof window.expandProductsForCatalog === 'function') {
           const evVarMap = window.eventVariantsData ? window.eventVariantsData[currentEventKey] : null;
-          products = window.expandProductsForCatalog(products, window.worksMasterData, window.hiddenProductsData, IS_PREVIEW_MODE, evVarMap);
+          products = window.expandProductsForCatalog(products, window.worksMasterData, mergedHiddenMap, IS_PREVIEW_MODE, evVarMap);
         }
       }
       window.currentRenderedProducts = products;
@@ -3197,7 +3210,8 @@ ${variantSelectorHtml}
           userLikes = JSON.parse(localStorage.getItem('moai_dating_likes') || '[]');
         } catch(e) { userLikes = []; }
         const allProds = ((typeof window.getFullMasterProducts === 'function') ? window.getFullMasterProducts() : (window.currentRenderedProducts || []));
-        displayProducts = allProds.filter(p => userLikes.includes(p.id));
+        const favHiddenMap = IS_PREVIEW_MODE ? {} : window.getMergedCatalogHiddenMap(currentEventKey);
+        displayProducts = allProds.filter(p => userLikes.includes(p.id) && !favHiddenMap[p.id]);
       }
 
       if (displayProducts.length === 0) {
@@ -3253,13 +3267,18 @@ ${variantSelectorHtml}
           const hitokoto = window.getMoaiHitokoto ? window.getMoaiHitokoto(p) : '';
           const hitokotoHtml = hitokoto ? `<div class="hitokoto-bubble"><span class="hitokoto-icon">💬</span>「${hitokoto}」</div>` : '';
 
+          const previewHiddenBadgeHtml = (IS_PREVIEW_MODE && p._isCatalogHidden)
+            ? `<div style="position:absolute; left:8px; right:8px; bottom:44px; background:rgba(180,83,9,0.92); color:#fef3c7; font-size:10px; font-weight:900; padding:3px 6px; border-radius:6px; text-align:center; border:1px solid #f59e0b; z-index:4; pointer-events:none; box-shadow:0 2px 6px rgba(0,0,0,0.45);">🙈 お品書き非公開中（お客様には非表示）</div>`
+            : '';
+
           tileHtml += `
-            <div class="product-card-tile" onclick="window.openDetail(${i})">
+            <div class="product-card-tile" onclick="window.openDetail(${i})" style="${(IS_PREVIEW_MODE && p._isCatalogHidden) ? 'outline:2px dashed #f59e0b;' : ''}">
                 <button type="button" class="btn-tile-share" onclick="event.stopPropagation(); window.shareProductNative('${p.id}')" title="この作品をシェア">📤</button>
               <div style="position:relative;">
                 ${imageHtml}
                 ${customPosBadge || topLeftBadgeHtml}
                 ${p.demoUrl ? `<div class="demo-badge-tile">🎮 体験版あり</div>` : ''}
+                ${previewHiddenBadgeHtml}
                 ${heartBtnHtml}
               </div>
               <div class="product-info-tile">
@@ -3671,6 +3690,7 @@ ${variantSelectorHtml}
     window.eventProductsData = {};
     window.eventConfigData = {};
     window.hiddenProductsData = {};
+    window.eventCatalogHiddenData = {};
     let badgesData = {};
     let descriptionsData = {};
     let announcementsData = {};
@@ -3744,9 +3764,14 @@ ${variantSelectorHtml}
       console.error("Firestore event_topics read error:", error);
     });
 
-    // Listen to hidden products
+    // Listen to hidden products (legacy global + per-event catalog hidden)
     onSnapshot(doc(db, "settings", "hidden_products"), (docSnap) => {
       window.hiddenProductsData = docSnap.exists() ? docSnap.data() : {};
+      window.scheduleBuildViews();
+    });
+
+    onSnapshot(doc(db, "settings", "event_catalog_hidden"), (docSnap) => {
+      window.eventCatalogHiddenData = docSnap.exists() ? (docSnap.data() || {}) : {};
       window.scheduleBuildViews();
     });
 
@@ -4401,15 +4426,16 @@ ${variantSelectorHtml}
       if (window.currentRenderedProducts && window.currentRenderedProducts.length > 0) {
         return window.currentRenderedProducts;
       }
+      const hiddenMap = (typeof IS_PREVIEW_MODE !== 'undefined' && IS_PREVIEW_MODE) ? {} : (window.getMergedCatalogHiddenMap ? window.getMergedCatalogHiddenMap() : {});
       if (typeof window.getFullMasterProducts === 'function') {
-        const full = window.getFullMasterProducts(window.customProductsData);
+        const full = window.getFullMasterProducts(window.customProductsData).filter(p => !hiddenMap[p.id]);
         if (full && full.length > 0) return full;
       }
       if (typeof MASTER_PRODUCTS !== 'undefined' && MASTER_PRODUCTS.length > 0) {
         return MASTER_PRODUCTS.map((m, i) => ({
           ...m,
           id: m.id || (m.image ? m.image.split('/').pop().split('.')[0] : "item_" + i)
-        }));
+        })).filter(p => !hiddenMap[p.id]);
       }
       return window.catalogProducts || [];
     }
@@ -6446,8 +6472,12 @@ ${variantSelectorHtml}
       spinBtn.style.opacity = '0.7';
     }
 
-    // Get master completed products
-    const products = (typeof window.getFullMasterProducts === 'function' ? window.getFullMasterProducts(window.customProductsData) : (window.currentRenderedProducts || [])).filter(p => !p.isDev && p.name && (p.image || p.optimizedCover));
+    // Get master completed products (excluding hidden catalog items for customers)
+    const gachaHiddenMap = (typeof IS_PREVIEW_MODE !== 'undefined' && IS_PREVIEW_MODE) ? {} : (window.getMergedCatalogHiddenMap ? window.getMergedCatalogHiddenMap() : {});
+    const gachaSource = (window.currentRenderedProducts && window.currentRenderedProducts.length > 0)
+      ? window.currentRenderedProducts
+      : (typeof window.getFullMasterProducts === 'function' ? window.getFullMasterProducts(window.customProductsData) : []);
+    const products = gachaSource.filter(p => !p.isDev && !gachaHiddenMap[p.id] && p.name && (p.image || p.optimizedCover));
     if (products.length === 0) return;
 
     let count = 0;

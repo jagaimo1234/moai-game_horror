@@ -1652,6 +1652,14 @@
           </div>
         </div>
 
+        <label style="display:flex; align-items:flex-start; gap:8px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.35); border-radius:8px; padding:10px 12px; margin-bottom:18px; cursor:pointer;">
+          <input type="checkbox" id="dev-product-hide-catalog" style="width:18px; height:18px; margin-top:2px; accent-color:#f59e0b; cursor:pointer; flex-shrink:0;">
+          <div>
+            <div style="font-size:12px; font-weight:bold; color:#fbbf24;">🙈 お品書きにはまだ非公開で準備する</div>
+            <div style="font-size:10px; color:rgba(255,255,255,0.72); margin-top:2px; line-height:1.4;">チェックすると金額設定・在庫設定・POS出品準備は進めつつ、お客様が見るお品書き画面には表示されません。</div>
+          </div>
+        </label>
+
         <div style="display:flex; justify-content:flex-end; gap:10px;">
           <button class="btn" style="background:#444; color:white;" onclick="document.getElementById('dev-product-modal').style.display='none'">やめる</button>
           <button class="btn btn-primary" id="dev-product-save-btn" style="background:linear-gradient(45deg, #f1c40f, #f39c12); color:#000; font-weight:bold;">更新する！</button>
@@ -2174,7 +2182,8 @@
           <button type="button" style="background:none; border:none; color:#fff; font-size:22px; cursor:pointer; padding:4px 8px;" onclick="closeEventVariantSelectorModal()">✕</button>
         </div>
         <div style="font-size:11px; color:rgba(255,255,255,0.72); background:rgba(0,210,255,0.08); border:1px solid rgba(0,210,255,0.22); border-radius:8px; padding:8px 10px; margin-bottom:10px; line-height:1.45;">
-          チェックを外したバリエーションは、このイベントの<strong>在庫一覧・シミュレーション・製造計画・レジ・お品書き</strong>から非表示になります（他のイベントには影響しません）。
+          ・<strong>左のチェック</strong>を外したバリエーションは、このイベントの<strong>在庫・シミュレーション・製造計画・レジ・お品書き</strong>から除外されます。<br>
+          ・<strong>右の「👁️ お品書き公開 / 🙈 非公開」</strong>を使うと、出品準備（金額・在庫・レジ）は進めつつ、お客様のお品書き画面にだけ非表示にできます。
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
           <button type="button" onclick="selectAllEventVariantDraft('all')" class="btn" style="font-size:11px; padding:5px 10px; background:rgba(0,210,255,0.14); border:1px solid rgba(0,210,255,0.38); color:var(--accent);">✅ すべて選択</button>
@@ -3166,20 +3175,33 @@
 
         <!-- Visibility Config -->
         <div style="background:var(--panel-bg); padding:20px; border-radius:12px; margin-bottom:24px; border:1px solid var(--border);">
-          <h3 style="font-size:16px; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
-            👁️ カタログ公開設定
-          </h3>
-          <div style="display:flex; align-items:center; gap:12px; background:rgba(0,0,0,0.2); padding:12px; border-radius:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <h3 style="font-size:16px; margin:0; display:flex; align-items:center; gap:8px;">
+              👁️ お品書き（カタログ）公開設定
+            </h3>
+            <div id="selection-catalog-visibility-summary" style="display:flex; gap:8px; flex-wrap:wrap; font-size:12px;"></div>
+          </div>
+          <div style="display:flex; align-items:center; gap:12px; background:rgba(0,0,0,0.2); padding:12px; border-radius:8px; flex-wrap:wrap;">
             <select id="event-visibility-select" onchange="updateEventVisibility(this.value)" class="form-select" style="width: auto; font-weight:bold;">
               <option value="public">🌐 公開中 (作品を表示)</option>
               <option value="preparing">🚧 準備中 (イベント名のみ表示)</option>
               <option value="hidden">❌ 非公開 (イベントごと隠す)</option>
             </select>
-            <span id="visibility-desc" style="font-size:12px; opacity:0.6;"></span>
+            <span id="visibility-desc" style="font-size:12px; opacity:0.7; flex:1; min-width:220px;"></span>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:12px; border-top:1px dashed rgba(255,255,255,0.12);">
+            <div style="font-size:11px; color:rgba(255,255,255,0.72); line-height:1.45;">
+              💡 各作品カードの <strong>「👁️ お品書き公開中 / 🙈 お品書き非公開」</strong> で、<strong>金額・在庫・POS準備は進めつつお客様のお品書きにだけ非表示</strong>にできます（このイベント限定）。
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn" onclick="bulkSetEventCatalogVisibility('show_all')" style="font-size:11px; padding:5px 10px; background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.45); color:#34d399; font-weight:bold;">🌐 出品中をすべて公開</button>
+              <button type="button" class="btn" onclick="bulkSetEventCatalogVisibility('hide_dev')" style="font-size:11px; padding:5px 10px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.45); color:#fbbf24; font-weight:bold;">🙈 新作(開発中)だけ非公開</button>
+              <button type="button" class="btn" onclick="bulkSetEventCatalogVisibility('hide_all')" style="font-size:11px; padding:5px 10px; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.4); color:#f87171; font-weight:bold;">🔒 出品中をすべて非公開</button>
+            </div>
           </div>
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
           <div>
             <h3 style="font-size:18px; color:var(--accent); margin-bottom:4px;">✨ さぁ、イベントへ持っていく作品を登録しましょう！！！</h3>
             <p style="font-size:12px; opacity:0.8;">えっ、まさか...新しい作品は追加しないの！！？？</p>
@@ -3191,6 +3213,12 @@
             <button class="btn" style="background:rgba(255,140,0,0.18); border:1px solid #ffaa33; color:#ffaa33; font-size:13px; font-weight:bold;" onclick="openPriceCardModal()">🏷️ 選択中を一括値札印刷</button>
             <button class="btn btn-primary" onclick="saveSelectedProducts()" style="font-size:14px; padding:8px 20px;">選択内容を保存</button>
           </div>
+        </div>
+        <div id="selection-filter-bar" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+          <button type="button" class="btn selection-filter-btn active" data-filter="all" onclick="setSelectionFilter('all')" style="font-size:11px; padding:5px 12px;">すべて表示</button>
+          <button type="button" class="btn selection-filter-btn" data-filter="selected" onclick="setSelectionFilter('selected')" style="font-size:11px; padding:5px 12px;">✅ 出品予定のみ</button>
+          <button type="button" class="btn selection-filter-btn" data-filter="catalog_public" onclick="setSelectionFilter('catalog_public')" style="font-size:11px; padding:5px 12px;">👁️ お品書き公開中</button>
+          <button type="button" class="btn selection-filter-btn" data-filter="catalog_hidden" onclick="setSelectionFilter('catalog_hidden')" style="font-size:11px; padding:5px 12px;">🙈 お品書き非公開（準備中）</button>
         </div>
         <div id="selection-list" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px;">
           <!-- Injected via JS -->
@@ -3635,6 +3663,7 @@
     window.currentCatalogFilter = 'all';
     window.eventProductsData = {}; // { eventKey: [ids] }
     window.eventVariantsData = {}; // { eventKey: { parentId: [skuId, ...] } }
+    window.eventCatalogHiddenData = {}; // { eventKey: [productId or skuId, ...] }
     window.eventConfigData = {};   // { eventKey: { visible: bool } }
     window.topicsMasterData = {};  // { id: { title, desc, icon, isBuiltin, builtinType } }
     window.eventTopicsData = {};   // { eventKey: [ids] }
@@ -3846,6 +3875,11 @@
         });
         onSnapshot(doc(db, "settings", "event_variants"), (snap) => {
           window.eventVariantsData = snap.exists() ? (snap.data() || {}) : {};
+          renderAll();
+        });
+        onSnapshot(doc(db, "settings", "event_catalog_hidden"), (snap) => {
+          window.eventCatalogHiddenData = snap.exists() ? (snap.data() || {}) : {};
+          updateVisibilityUI();
           renderAll();
         });
         onSnapshot(doc(db, "settings", "event_config"), (snap) => {
@@ -4124,9 +4158,12 @@
       const desc = document.getElementById('visibility-desc');
       if (select) select.value = status;
       if (desc) {
-        if (status === 'public') desc.textContent = 'お品書きにイベントと作品がすべて公開されます。';
+        if (status === 'public') desc.textContent = 'お品書きにこのイベントを公開します（下で「🙈 お品書き非公開」にした作品だけ隠せます）。';
         else if (status === 'preparing') desc.textContent = 'お品書きにタブは表示されますが、中身は「準備中」となります。';
         else if (status === 'hidden') desc.textContent = 'お品書きからこのイベント自体が完全に消えます。';
+      }
+      if (typeof window.updateSelectionCatalogVisibilitySummary === 'function') {
+        window.updateSelectionCatalogVisibilitySummary();
       }
     }
 
@@ -4231,7 +4268,15 @@
 
         onSnapshot(doc(db, "settings", "hidden_products"), (docSnap) => {
           hiddenProductsData = docSnap.exists() ? docSnap.data() : {};
-          if (activeSysTabId === 'settings') renderSettings();
+          updateVisibilityUI();
+          if (activeSysTabId === 'settings') {
+            renderSettings();
+            if (window.renderMultiEventAggregation && typeof currentSettingsSubTab !== 'undefined' && currentSettingsSubTab === 'multi-agg') {
+              window.renderMultiEventAggregation();
+            }
+          }
+          if (activeSysTabId === 'selection') renderSelection();
+          if (activeSysTabId === 'price-settings' && window.renderPriceSettings) window.renderPriceSettings();
         });
 
         onSnapshot(doc(db, "settings", "badges"), (docSnap) => {
@@ -4982,12 +5027,12 @@
             stockStyle = 'background:rgba(231,76,60,0.15); color:#e74c3c; border-color:#e74c3c;';
         }
 
-        // Hidden / visibility styles
-        const isHidden = hiddenProductsData[p.id] === true;
+        // Hidden / visibility styles (per-event catalog visibility + legacy fallback)
+        const isHidden = window.isProductHiddenInEventCatalog(p.id, currentEventKey);
         const hiddenStyle = isHidden
-          ? 'background:rgba(231,76,60,0.2); color:#e74c3c; border-color:#e74c3c;'
-          : 'background:rgba(255,255,255,0.05); color:rgba(255,255,255,0.4); border-color:transparent;';
-        const hiddenLabel = isHidden ? '🔒 非公開' : '🔓 公開中';
+          ? 'background:rgba(245,158,11,0.2); color:#fbbf24; border-color:#f59e0b;'
+          : 'background:rgba(16,185,129,0.14); color:#34d399; border-color:rgba(16,185,129,0.45);';
+        const hiddenLabel = isHidden ? '🙈 お品書き非公開' : '👁️ お品書き公開中';
 
         // Target preparation & shortage calculation (compared against current stock)
         let targetPrepHtml = '';
@@ -5142,7 +5187,7 @@
                 </button>
               </div>
               <div style="display:flex; flex-direction:column; gap:2px;">
-                <span style="font-size:10px; opacity:0.5;">公開設定:</span>
+                <span style="font-size:10px; opacity:0.5;">お品書き表示:</span>
                 <button onclick="toggleProductHidden('${p.id}')" style="font-size:11px; padding:4px 8px; border-radius:4px; border:1px solid; cursor:pointer; min-width:80px; ${hiddenStyle}">
                   ${hiddenLabel}
                 </button>
@@ -6575,6 +6620,40 @@
 
     // --- Selection & Sorting Logic ---
     let selectionSortMode = false;
+    let selectionFilterMode = 'all'; // 'all' | 'selected' | 'catalog_public' | 'catalog_hidden'
+
+    window.setSelectionFilter = (mode) => {
+      selectionFilterMode = mode || 'all';
+      document.querySelectorAll('.selection-filter-btn').forEach(btn => {
+        const isAct = btn.dataset.filter === selectionFilterMode;
+        btn.classList.toggle('active', isAct);
+        btn.style.background = isAct ? 'rgba(0,210,255,0.22)' : 'rgba(255,255,255,0.05)';
+        btn.style.borderColor = isAct ? 'var(--accent)' : 'rgba(255,255,255,0.18)';
+        btn.style.color = isAct ? '#fff' : 'rgba(255,255,255,0.72)';
+        btn.style.fontWeight = isAct ? 'bold' : 'normal';
+      });
+      renderSelection();
+    };
+
+    window.updateSelectionCatalogVisibilitySummary = () => {
+      const box = document.getElementById('selection-catalog-visibility-summary');
+      if (!box) return;
+      const allEvents = window.getAllEvents ? window.getAllEvents(window.eventConfigData) : {};
+      let selectedIds = window.eventProductsData?.[currentEventKey];
+      if (!selectedIds) {
+        selectedIds = (allEvents[currentEventKey]?.products || []).map(p => p.id);
+      }
+      const totalSelected = selectedIds.length;
+      const hiddenCount = selectedIds.filter(id => window.isProductHiddenInEventCatalog(id, currentEventKey)).length;
+      const publicCount = Math.max(0, totalSelected - hiddenCount);
+
+      box.innerHTML = `
+        <span style="padding:3px 9px; border-radius:999px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#fff; font-weight:bold;">✅ 出品予定: ${totalSelected}点</span>
+        <span style="padding:3px 9px; border-radius:999px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.45); color:#34d399; font-weight:bold;">👁️ お品書き公開中: ${publicCount}点</span>
+        <span style="padding:3px 9px; border-radius:999px; background:${hiddenCount > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.05)'}; border:1px solid ${hiddenCount > 0 ? '#f59e0b' : 'rgba(255,255,255,0.14)'}; color:${hiddenCount > 0 ? '#fbbf24' : 'rgba(255,255,255,0.5)'}; font-weight:bold;">🙈 お品書き非公開: ${hiddenCount}点</span>
+      `;
+    };
+
     window.toggleSelectionSortMode = () => {
       selectionSortMode = !selectionSortMode;
       document.getElementById('selection-mode-btn').textContent = selectionSortMode ? "管理用（作品選択）モードへ" : "お品書き用（並べ替え）モードへ";
@@ -6594,6 +6673,20 @@
       }
       
       const allMaster = window.getFullMasterProducts(window.customProductsData);
+      window.updateSelectionCatalogVisibilitySummary();
+
+      const filterBar = document.getElementById('selection-filter-bar');
+      if (filterBar) {
+        filterBar.style.display = selectionSortMode ? 'none' : 'flex';
+        filterBar.querySelectorAll('.selection-filter-btn').forEach(btn => {
+          const isAct = btn.dataset.filter === selectionFilterMode;
+          btn.classList.toggle('active', isAct);
+          btn.style.background = isAct ? 'rgba(0,210,255,0.22)' : 'rgba(255,255,255,0.05)';
+          btn.style.borderColor = isAct ? 'var(--accent)' : 'rgba(255,255,255,0.18)';
+          btn.style.color = isAct ? '#fff' : 'rgba(255,255,255,0.72)';
+          btn.style.fontWeight = isAct ? 'bold' : 'normal';
+        });
+      }
       
       let displayItems = [];
       if (selectionSortMode) {
@@ -6604,21 +6697,38 @@
         
         list.style.gridTemplateColumns = 'repeat(auto-fill, minmax(220px, 1fr))';
       } else {
-        // 管理用：全アイテムをデフォルトの並び順で表示
-        displayItems = allMaster;
-        list.style.gridTemplateColumns = 'repeat(auto-fill, minmax(150px, 1fr))';
+        // 管理用：全アイテムをデフォルトの並び順で表示（フィルタ適用）
+        displayItems = allMaster.filter(p => {
+          const checked = selectedIds.includes(p.id);
+          if (selectionFilterMode === 'selected') return checked;
+          if (selectionFilterMode === 'catalog_public') return checked && !window.isProductHiddenInEventCatalog(p.id, currentEventKey);
+          if (selectionFilterMode === 'catalog_hidden') return checked && window.isProductHiddenInEventCatalog(p.id, currentEventKey);
+          return true;
+        });
+        list.style.gridTemplateColumns = 'repeat(auto-fill, minmax(165px, 1fr))';
+      }
+
+      if (displayItems.length === 0) {
+        list.innerHTML = `<div style="grid-column:1 / -1; text-align:center; padding:36px 16px; color:rgba(255,255,255,0.5); background:rgba(255,255,255,0.03); border:1px dashed rgba(255,255,255,0.14); border-radius:12px;">該当する作品がありません。</div>`;
       }
 
       displayItems.forEach((p, idx) => {
         const isChecked = selectedIds.includes(p.id);
+        const isCatalogHidden = isChecked && window.isProductHiddenInEventCatalog(p.id, currentEventKey);
         const imageHtml = p.isDev 
-          ? (p.image ? `<img src="${p.image}" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; opacity:${isChecked ? 1 : 0.4}; pointer-events:none;">` : `<img src="images/dev_placeholder.gif" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; opacity:${isChecked ? 1 : 0.4}; border:1px dashed rgba(255,255,255,0.2); pointer-events:none;">`)
-          : `<img src="${p.image}" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; opacity:${isChecked ? 1 : 0.4}; pointer-events:none;">`;
+          ? (p.image ? `<img src="${p.image}" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; opacity:${isChecked ? (isCatalogHidden ? 0.72 : 1) : 0.4}; filter:${isCatalogHidden ? 'grayscale(35%)' : 'none'}; pointer-events:none;">` : `<img src="images/dev_placeholder.gif" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; opacity:${isChecked ? (isCatalogHidden ? 0.72 : 1) : 0.4}; border:1px dashed rgba(255,255,255,0.2); pointer-events:none;">`)
+          : `<img src="${p.image}" style="width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; opacity:${isChecked ? (isCatalogHidden ? 0.72 : 1) : 0.4}; filter:${isCatalogHidden ? 'grayscale(35%)' : 'none'}; pointer-events:none;">`;
 
         const statusObj = p.isDev ? window.DEV_STATUSES[parseInt(p.status) || 0] : null;
         const statusBadge = statusObj ? `
           <div style="position:absolute; top:8px; left:44px; background:rgba(0,0,0,0.8); color:var(--accent); font-size:10px; padding:2px 6px; border-radius:4px; border:1px solid var(--accent); font-weight:bold; backdrop-filter:blur(4px);">
             ${statusObj.label}
+          </div>
+        ` : '';
+
+        const catalogHiddenOverlay = isCatalogHidden ? `
+          <div style="position:absolute; left:6px; right:6px; bottom:${p.isDev ? '40px' : '38px'}; background:rgba(180,83,9,0.92); color:#fef3c7; font-size:10px; font-weight:bold; padding:3px 6px; border-radius:6px; text-align:center; border:1px solid #f59e0b; box-shadow:0 2px 6px rgba(0,0,0,0.55); pointer-events:none; z-index:2;">
+            🙈 お品書き非公開（準備中）
           </div>
         ` : '';
 
@@ -6654,15 +6764,30 @@
           ? window.getEventProductVariants(p.id, currentEventKey, false)
           : allProductVars;
         const isVarFiltered = hasMasterVars && selectedEventVars.length < allProductVars.length;
+        const hiddenEventVarCount = (isChecked && hasMasterVars)
+          ? selectedEventVars.filter(v => window.isProductHiddenInEventCatalog(v.skuId, currentEventKey)).length
+          : 0;
+        const catalogToggleBtnHtml = isChecked ? `
+          <button type="button"
+                  onclick="event.stopPropagation(); toggleEventCatalogVisibility('${p.id}')"
+                  style="width:100%; margin-top:6px; padding:5px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:4px;
+                         background:${isCatalogHidden ? 'rgba(245,158,11,0.22)' : 'rgba(16,185,129,0.15)'};
+                         border:1px ${isCatalogHidden ? 'dashed #f59e0b' : 'solid rgba(16,185,129,0.5)'};
+                         color:${isCatalogHidden ? '#fbbf24' : '#34d399'};"
+                  title="${isCatalogHidden ? '出品準備（金額・在庫・POS）はそのまま進められ、お客様のお品書き画面にだけ非表示です（クリックで公開）' : 'お客様のお品書き画面に表示されます（クリックでお品書きだけ非公開にする）'}">
+            <span>${isCatalogHidden ? '🙈 お品書き非公開' : '👁️ お品書き公開中'}</span>
+            <span style="font-size:10px; opacity:0.85;">${isCatalogHidden ? '公開' : '隠す'}</span>
+          </button>
+        ` : '';
         const variantSelectBtnHtml = hasMasterVars ? `
           <button type="button"
                   onclick="event.stopPropagation(); openEventVariantSelectorModal('${p.id}')"
                   style="width:100%; margin-top:6px; padding:5px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:4px;
-                         background:${!isChecked ? 'rgba(255,255,255,0.05)' : (isVarFiltered ? 'rgba(245,158,11,0.2)' : 'rgba(0,210,255,0.14)')};
-                         border:1px solid ${!isChecked ? 'rgba(255,255,255,0.15)' : (isVarFiltered ? '#f59e0b' : 'rgba(0,210,255,0.45)')};
-                         color:${!isChecked ? 'rgba(255,255,255,0.55)' : (isVarFiltered ? '#fbbf24' : 'var(--accent)')};"
-                  title="このイベントに出品するバリエーションを個別に選択します">
-            <span>🎨 ${isVarFiltered ? `出品: ${selectedEventVars.length}/${allProductVars.length}種` : `全${allProductVars.length}種`}</span>
+                         background:${!isChecked ? 'rgba(255,255,255,0.05)' : (isVarFiltered || hiddenEventVarCount > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(0,210,255,0.14)')};
+                         border:1px solid ${!isChecked ? 'rgba(255,255,255,0.15)' : (isVarFiltered || hiddenEventVarCount > 0 ? '#f59e0b' : 'rgba(0,210,255,0.45)')};
+                         color:${!isChecked ? 'rgba(255,255,255,0.55)' : (isVarFiltered || hiddenEventVarCount > 0 ? '#fbbf24' : 'var(--accent)')};"
+                  title="このイベントに出品するバリエーションや、バリエーション別のお品書き公開/非公開を選択します">
+            <span>🎨 ${isVarFiltered ? `出品: ${selectedEventVars.length}/${allProductVars.length}種` : `全${allProductVars.length}種`}${hiddenEventVarCount > 0 ? ` (🙈${hiddenEventVarCount})` : ''}</span>
             <span style="font-size:10px; opacity:0.85;">選択 ▾</span>
           </button>
         ` : '';
@@ -6680,12 +6805,13 @@
                ondragenter="${selectionSortMode ? `handleSelectionDragEnter(event, '${p.id}')` : ''}"
                ondragleave="${selectionSortMode ? `handleSelectionDragLeave(event, '${p.id}')` : ''}"
                ondrop="${selectionSortMode ? `handleSelectionDrop(event, '${p.id}')` : ''}"
-               style="background:var(--panel-bg); border:2px solid ${isChecked ? 'var(--accent)' : 'var(--border)'}; border-radius:12px; padding:${cardPadding}; cursor:${selectionSortMode ? 'grab' : 'pointer'}; position:relative; transition: transform 0.15s, box-shadow 0.15s;"
+               style="background:var(--panel-bg); border:2px solid ${isChecked ? (isCatalogHidden ? '#f59e0b' : 'var(--accent)') : 'var(--border)'}; border-radius:12px; padding:${cardPadding}; cursor:${selectionSortMode ? 'grab' : 'pointer'}; position:relative; transition: transform 0.15s, box-shadow 0.15s;"
                ${cardClickAction}
                title="${selectionSortMode ? 'ドラッグ＆ドロップで任意の位置へ並べ替えできます' : 'クリックで出品切替'}">
             <div style="position:relative;">
               ${imageHtml}
               ${statusBadge}
+              ${catalogHiddenOverlay}
 
               <!-- 順位バッジ (並べ替えモード時) -->
               ${selectionSortMode ? `
@@ -6719,6 +6845,7 @@
               ${sortControls}
             </div>
             <div style="font-size:${selectionSortMode ? '14px' : '12px'}; margin-top:10px; font-weight:${selectionSortMode ? 'bold' : 'normal'}; height:36px; overflow:hidden; color:${isChecked ? 'white' : 'rgba(255,255,255,0.4)'}">${p.isDev ? '❓ ' : ''}${(p.name || p.id || '').replace(/\n/g, ' ')}</div>
+            ${catalogToggleBtnHtml}
             ${variantSelectBtnHtml}
             ${selectionSortMode && isChecked ? `
               <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; padding-top:4px; border-top:1px dashed rgba(255,255,255,0.1);">
@@ -7238,6 +7365,7 @@
         select.appendChild(option);
       });
 
+      const hideCatalogCb = document.getElementById('dev-product-hide-catalog');
       if (id) {
         // Edit mode
         const p = window.customProductsData[id];
@@ -7245,6 +7373,7 @@
         document.getElementById('dev-product-status').value = p.status || 0;
         updateDevStatusLabel(p.status || 0);
         select.value = p.productId || '';
+        if (hideCatalogCb) hideCatalogCb.checked = window.isProductHiddenInEventCatalog(id, currentEventKey);
         window.currentEditingDevId = id;
       } else {
         // New mode
@@ -7252,6 +7381,7 @@
         document.getElementById('dev-product-status').value = 0;
         updateDevStatusLabel(0);
         select.value = '';
+        if (hideCatalogCb) hideCatalogCb.checked = false;
         window.currentEditingDevId = null;
       }
       document.getElementById('dev-product-modal').style.display = 'flex';
@@ -7263,10 +7393,11 @@
       const statusInput = document.getElementById('dev-product-status');
       const status = parseInt(statusInput.value);
       const linkMaster = document.getElementById('dev-product-link-master').value;
+      const hideInCatalog = Boolean(document.getElementById('dev-product-hide-catalog')?.checked);
       if (!name) { alert("仮名称を入力してください"); return; }
       
       try {
-        console.log("Saving dev product...", { id: window.currentEditingDevId, name, status, productId: linkMaster });
+        console.log("Saving dev product...", { id: window.currentEditingDevId, name, status, productId: linkMaster, hideInCatalog });
         const newData = { ...window.customProductsData };
         const id = window.currentEditingDevId || ("dev_" + Date.now());
         
@@ -7292,9 +7423,12 @@
           } else {
             selectedIds = [...selectedIds];
           }
-          selectedIds.push(id);
+          if (!selectedIds.includes(id)) selectedIds.push(id);
           await setDoc(doc(db, "settings", "event_products"), { [currentEventKey]: selectedIds }, { merge: true });
         }
+
+        // Apply per-event catalog visibility choice
+        await window.setProductCatalogHiddenForEvent(id, hideInCatalog, currentEventKey, { silentRender: false });
         
         document.getElementById('dev-product-modal').style.display = 'none';
         alert("開発状況を更新しました！");
@@ -9166,14 +9300,133 @@
       }
     };
 
-    window.toggleProductHidden = async function(pId) {
-      hiddenProductsData[pId] = !hiddenProductsData[pId];
+    // --- Per-Event Catalog Visibility Helpers (settings/event_catalog_hidden + legacy settings/hidden_products) ---
+    window.isProductHiddenInEventCatalog = function(id, eventKey = null) {
+      if (!id) return false;
+      const ev = eventKey || currentEventKey;
+      const evList = window.eventCatalogHiddenData?.[ev];
+      return Boolean(hiddenProductsData?.[id] === true || (Array.isArray(evList) && evList.includes(id)));
+    };
+
+    window.setProductCatalogHiddenForEvent = async function(id, shouldHide, eventKey = null, { silentRender = false } = {}) {
+      if (!id) return;
+      const ev = eventKey || currentEventKey;
+      const prevList = Array.isArray(window.eventCatalogHiddenData?.[ev]) ? [...window.eventCatalogHiddenData[ev]] : [];
+      const nextList = shouldHide
+        ? (prevList.includes(id) ? prevList : [...prevList, id])
+        : prevList.filter(x => x !== id);
+
+      window.eventCatalogHiddenData = { ...(window.eventCatalogHiddenData || {}), [ev]: nextList };
+
+      let needUpdateLegacy = false;
+      if (!shouldHide && hiddenProductsData?.[id] === true) {
+        hiddenProductsData = { ...hiddenProductsData, [id]: false };
+        needUpdateLegacy = true;
+      }
+
+      if (!silentRender) {
+        updateVisibilityUI();
+        if (activeSysTabId === 'selection') renderSelection();
+        if (activeSysTabId === 'settings') {
+          renderSettings();
+          if (typeof renderMultiAggDetailPanel === 'function' && currentSettingsSubTab === 'multi-agg') {
+            renderMultiAggDetailPanel();
+          }
+        }
+        if (activeSysTabId === 'price-settings' && window.renderPriceSettings) window.renderPriceSettings();
+        if (evVarModalParentId) renderEventVariantSelectorModalList();
+      }
+
+      if (!auth.currentUser) return;
       try {
-        await setDoc(doc(db, "settings", "hidden_products"), hiddenProductsData);
+        await setDoc(doc(db, "settings", "event_catalog_hidden"), { [ev]: nextList }, { merge: true });
+        if (needUpdateLegacy) {
+          await setDoc(doc(db, "settings", "hidden_products"), hiddenProductsData);
+        }
       } catch(e) {
         console.error(e);
-        alert("保存に失敗しました。");
+        alert("お品書き公開設定の保存に失敗しました。");
       }
+    };
+
+    window.toggleEventCatalogVisibility = async function(id, eventKey = null) {
+      const ev = eventKey || currentEventKey;
+      const currentlyHidden = window.isProductHiddenInEventCatalog(id, ev);
+      await window.setProductCatalogHiddenForEvent(id, !currentlyHidden, ev);
+    };
+
+    window.bulkSetEventCatalogVisibility = async function(mode) {
+      const allEvents = window.getAllEvents(window.eventConfigData);
+      let selectedIds = window.eventProductsData?.[currentEventKey];
+      if (!selectedIds) {
+        selectedIds = (allEvents[currentEventKey]?.products || []).map(p => p.id);
+      }
+      if (!selectedIds || selectedIds.length === 0) {
+        alert("現在このイベントに出品選択されている作品がありません。");
+        return;
+      }
+      const allMaster = window.getFullMasterProducts(window.customProductsData);
+      const currentList = Array.isArray(window.eventCatalogHiddenData?.[currentEventKey])
+        ? [...window.eventCatalogHiddenData[currentEventKey]]
+        : [];
+      let nextList = [...currentList];
+      let legacyChanged = false;
+      const nextLegacy = { ...hiddenProductsData };
+
+      if (mode === 'show_all') {
+        const selectedSet = new Set(selectedIds);
+        nextList = nextList.filter(id => !selectedSet.has(id) && !selectedSet.has(String(id).split('__')[0]));
+        selectedIds.forEach(id => {
+          if (nextLegacy[id] === true) {
+            nextLegacy[id] = false;
+            legacyChanged = true;
+          }
+        });
+      } else if (mode === 'hide_dev') {
+        const devIds = selectedIds.filter(id => {
+          const item = allMaster.find(p => p.id === id);
+          return item && item.isDev;
+        });
+        if (devIds.length === 0) {
+          alert("出品選択中に開発中の新作が見つかりませんでした。");
+          return;
+        }
+        devIds.forEach(id => {
+          if (!nextList.includes(id)) nextList.push(id);
+        });
+      } else if (mode === 'hide_all') {
+        if (!confirm(`このイベントの出品予定 ${selectedIds.length}点 をすべて「お品書き非公開」にしますか？\n（金額設定・在庫設定・POS準備はそのまま残ります）`)) {
+          return;
+        }
+        selectedIds.forEach(id => {
+          if (!nextList.includes(id)) nextList.push(id);
+        });
+      } else {
+        return;
+      }
+
+      window.eventCatalogHiddenData = { ...(window.eventCatalogHiddenData || {}), [currentEventKey]: nextList };
+      if (legacyChanged) hiddenProductsData = nextLegacy;
+
+      updateVisibilityUI();
+      if (activeSysTabId === 'selection') renderSelection();
+      if (activeSysTabId === 'settings') renderSettings();
+      if (activeSysTabId === 'price-settings' && window.renderPriceSettings) window.renderPriceSettings();
+
+      if (!auth.currentUser) return;
+      try {
+        await setDoc(doc(db, "settings", "event_catalog_hidden"), { [currentEventKey]: nextList }, { merge: true });
+        if (legacyChanged) {
+          await setDoc(doc(db, "settings", "hidden_products"), nextLegacy);
+        }
+      } catch (e) {
+        console.error(e);
+        alert("一括公開設定の保存に失敗しました。");
+      }
+    };
+
+    window.toggleProductHidden = async function(pId, eventKey = null) {
+      await window.toggleEventCatalogVisibility(pId, eventKey || currentEventKey);
     };
 
     window.renderTopics = function() {
@@ -9571,6 +9824,19 @@
           `;
         }
 
+        const isCatalogHidden = window.isProductHiddenInEventCatalog(p.id, currentEventKey);
+        const catalogStatusBtnHtml = `
+          <button type="button"
+                  onclick="toggleEventCatalogVisibility('${p.id}')"
+                  style="font-size:10.5px; font-weight:bold; padding:2px 8px; border-radius:999px; cursor:pointer;
+                         background:${isCatalogHidden ? 'rgba(245,158,11,0.2)' : 'rgba(16,185,129,0.14)'};
+                         border:1px ${isCatalogHidden ? 'dashed #f59e0b' : 'solid rgba(16,185,129,0.45)'};
+                         color:${isCatalogHidden ? '#fbbf24' : '#34d399'};"
+                  title="${isCatalogHidden ? '現在お客様のお品書きに非表示（クリックで公開）' : 'お客様のお品書きに表示中（クリックで非公開）'}">
+            ${isCatalogHidden ? '🙈 お品書き非公開' : '👁️ お品書き公開中'}
+          </button>
+        `;
+
         list.innerHTML += `
           <div class="settings-row" style="display:flex; flex-direction:column; align-items:stretch; padding:12px; border-bottom:1px solid rgba(255,255,255,0.05); background:rgba(0,0,0,0.2);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%;">
@@ -9578,9 +9844,12 @@
                 <img src="${p.image || window.NO_IMAGE_PLACEHOLDER}" alt="" style="width:50px; height:50px; border-radius:6px; object-fit:cover;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
                 <div>
                   <div style="font-weight:bold;">${(p.name || p.id || '').replace(/\n/g, ' ')}</div>
-                  <span class="variant-badge-pill" style="margin-top:4px;" onclick="openVariantManagerModal('${p.id}')">
-                    🎨 ${hasVars ? `バリエーション (${vars.length}種)` : '＋バリエーション追加'}
-                  </span>
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px;">
+                    <span class="variant-badge-pill" style="margin-top:0;" onclick="openVariantManagerModal('${p.id}')">
+                      🎨 ${hasVars ? `バリエーション (${vars.length}種)` : '＋バリエーション追加'}
+                    </span>
+                    ${catalogStatusBtnHtml}
+                  </div>
                 </div>
               </div>
               <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
@@ -11324,8 +11593,9 @@
         const vInv = window.getSkuInventory(inventoryData, evVarModalParentId, v);
         const vPrep = window.getSkuSimQty(adoptedPrepMap, evVarModalParentId, v);
         const thumb = v.image || (Array.isArray(v.images) && v.images[0]) || '';
+        const isSkuCatalogHidden = window.isProductHiddenInEventCatalog(v.skuId, currentEventKey);
         return `
-          <label onclick="toggleEventVariantDraft('${v.skuId}'); return false;" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; cursor:pointer; background:${checked ? 'rgba(0,210,255,0.12)' : 'rgba(255,255,255,0.03)'}; border:1.5px solid ${checked ? 'var(--accent)' : 'rgba(255,255,255,0.1)'}; transition:all 0.12s;">
+          <label onclick="toggleEventVariantDraft('${v.skuId}'); return false;" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; cursor:pointer; background:${checked ? 'rgba(0,210,255,0.12)' : 'rgba(255,255,255,0.03)'}; border:1.5px solid ${checked ? (isSkuCatalogHidden ? '#f59e0b' : 'var(--accent)') : 'rgba(255,255,255,0.1)'}; transition:all 0.12s;">
             <div style="display:flex; align-items:center; gap:10px; min-width:0;">
               <input type="checkbox" ${checked ? 'checked' : ''} style="width:18px; height:18px; accent-color:var(--accent); cursor:pointer; pointer-events:none; flex-shrink:0;">
               ${thumb ? `<img src="${thumb}" style="width:36px; height:36px; border-radius:6px; object-fit:cover; background:#222; flex-shrink:0;">` : ''}
@@ -11341,9 +11611,21 @@
                 </div>
               </div>
             </div>
-            <span style="font-size:11px; font-weight:bold; color:${checked ? 'var(--accent)' : 'rgba(255,255,255,0.35)'}; white-space:nowrap;">
-              ${checked ? '出品する' : '非表示'}
-            </span>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              ${checked ? `
+                <button type="button"
+                        onclick="event.preventDefault(); event.stopPropagation(); toggleEventCatalogVisibility('${v.skuId}', currentEventKey);"
+                        style="font-size:10.5px; font-weight:bold; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;
+                               background:${isSkuCatalogHidden ? 'rgba(245,158,11,0.22)' : 'rgba(16,185,129,0.16)'};
+                               border:1px ${isSkuCatalogHidden ? 'dashed #f59e0b' : 'solid rgba(16,185,129,0.5)'};
+                               color:${isSkuCatalogHidden ? '#fbbf24' : '#34d399'};"
+                        title="このバリエーションのお品書きへの表示/非表示を個別に切り替えます">
+                  ${isSkuCatalogHidden ? '🙈 お品書き非公開' : '👁️ お品書き公開'}
+                </button>
+              ` : `
+                <span style="font-size:11px; font-weight:bold; color:rgba(255,255,255,0.35); white-space:nowrap;">出品しない</span>
+              `}
+            </div>
           </label>
         `;
       }).join('');
@@ -13591,11 +13873,12 @@
         stockStyle = 'background:rgba(239,68,68,0.18); color:#f87171; border:1px solid #ef4444;';
       }
 
-      const isHidden = hiddenProductsData[parentId] === true;
-      const hiddenLabel = isHidden ? '🔒 非公開' : '🔓 公開中';
+      const visEvKey = multiAggStockSourceEvent || currentEventKey;
+      const isHidden = window.isProductHiddenInEventCatalog(parentId, visEvKey);
+      const hiddenLabel = isHidden ? '🙈 お品書き非公開' : '👁️ お品書き公開中';
       const hiddenStyle = isHidden
-        ? 'background:rgba(239,68,68,0.18); color:#f87171; border:1px solid #ef4444;'
-        : 'background:rgba(255,255,255,0.06); color:rgba(255,255,255,0.7); border:1px solid rgba(255,255,255,0.15);';
+        ? 'background:rgba(245,158,11,0.2); color:#fbbf24; border:1px dashed #f59e0b;'
+        : 'background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.5);';
 
       // Variant selector tabs inside Detail Panel when product has variants
       let variantSelectorHtml = '';
@@ -13669,7 +13952,7 @@
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
                 <span onclick="cycleRecommendStatus('${parentId}')" style="${badgeStyle} font-size:10px; font-weight:bold; padding:2px 8px; border-radius:6px; cursor:pointer;" title="クリックでピックアップ切替">${badgeLabel}</span>
                 <span onclick="cycleManualStock('${parentId}')" style="${stockStyle} font-size:10px; font-weight:bold; padding:2px 8px; border-radius:6px; cursor:pointer;" title="クリックで手動在庫切替">${stockLabel}</span>
-                <span onclick="toggleProductHidden('${parentId}')" style="${hiddenStyle} font-size:10px; font-weight:bold; padding:2px 8px; border-radius:6px; cursor:pointer;" title="クリックで公開/非公開切替">${hiddenLabel}</span>
+                <span onclick="toggleEventCatalogVisibility('${parentId}', '${visEvKey}')" style="${hiddenStyle} font-size:10px; font-weight:bold; padding:2px 8px; border-radius:6px; cursor:pointer;" title="クリックでこのイベントのお品書き公開/非公開を切替">${hiddenLabel}</span>
               </div>
             </div>
           </div>
@@ -13845,7 +14128,7 @@
             <button type="button" onclick="cycleManualStock('${parentId}')" style="${stockStyle} font-size:11px; font-weight:bold; padding:5px 10px; border-radius:6px; cursor:pointer; flex:1;">
               ${stockLabel}
             </button>
-            <button type="button" onclick="toggleProductHidden('${parentId}')" style="${hiddenStyle} font-size:11px; font-weight:bold; padding:5px 10px; border-radius:6px; cursor:pointer;">
+            <button type="button" onclick="toggleEventCatalogVisibility('${parentId}', '${visEvKey}')" style="${hiddenStyle} font-size:11px; font-weight:bold; padding:5px 10px; border-radius:6px; cursor:pointer;" title="クリックでこのイベントのお品書き公開/非公開を切替">
               ${hiddenLabel}
             </button>
           </div>
