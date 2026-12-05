@@ -1252,6 +1252,38 @@
         .mm3d-pill.fun:hover {
           background: rgba(253, 224, 71, 0.25);
         }
+        .mm3d-pill.story {
+          background: rgba(52, 211, 153, 0.12);
+          border-color: rgba(52, 211, 153, 0.42);
+          color: #6ee7b7;
+        }
+        .mm3d-pill.story:hover {
+          background: rgba(52, 211, 153, 0.25);
+        }
+        .mm3d-pill.story.active {
+          background: linear-gradient(135deg, #10b981, #06b6d4);
+          color: #031518;
+          border-color: transparent;
+          box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+        }
+        .mm3d-story-badge {
+          position: absolute;
+          left: 12px;
+          top: 10px;
+          font-size: 12px;
+          font-weight: 700;
+          color: #e2e8f0;
+          background: rgba(9, 13, 22, 0.72);
+          border: 1px solid rgba(0, 210, 255, 0.28);
+          padding: 5px 12px;
+          border-radius: 999px;
+          backdrop-filter: blur(6px);
+          pointer-events: none;
+          max-width: calc(100% - 24px);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
         .mm3d-legend {
           display: flex;
           flex-wrap: wrap;
@@ -1317,14 +1349,20 @@
             </div>
           </div>
 
-          <!-- 積み方フォーメーション切替 -->
+          <!-- 積み方フォーメーション＆動くストーリー演出切替 -->
           <div class="mm3d-toolbar">
-            <span style="font-size:11px; color:rgba(255,255,255,0.5); font-weight:bold;">積み方:</span>
+            <span style="font-size:11px; color:rgba(255,255,255,0.5); font-weight:bold;">🏛️ 積み上げ:</span>
             <button type="button" class="mm3d-pill active" data-mm3d-formation="pyramid">🏛️ ピラミッド</button>
             <button type="button" class="mm3d-pill" data-mm3d-formation="tower">🗼 バベルの塔</button>
             <button type="button" class="mm3d-pill" data-mm3d-formation="army">🏟️ モアイ兵馬俑</button>
             <button type="button" class="mm3d-pill" data-mm3d-formation="mound">🏔️ ジャラジャラ山盛り</button>
             <button type="button" class="mm3d-pill" data-mm3d-formation="planet">🪐 モアイ惑星</button>
+          </div>
+          <div class="mm3d-toolbar">
+            <span style="font-size:11px; color:#6ee7b7; font-weight:bold;">🎬 動くジオラマ:</span>
+            <button type="button" class="mm3d-pill story" data-mm3d-formation="factory">🏭 工場コンベヤー</button>
+            <button type="button" class="mm3d-pill story" data-mm3d-formation="delivery">🚚 お客さんへお届け</button>
+            <button type="button" class="mm3d-pill story" data-mm3d-formation="carnival">🎡 モアイ遊園地＆UFO</button>
           </div>
 
           <!-- 3D ビューポート -->
@@ -1333,6 +1371,7 @@
               <div style="font-size:32px;">🗿</div>
               <div id="mm3d-loading-text">おすわりモアイ 3Dモニュメントを起動準備中...</div>
             </div>
+            <div id="mm3d-story-badge" class="mm3d-story-badge">🏛️ モアイ・ピラミッド</div>
             <div class="mm3d-overlay-hint">🖱️ ドラッグで360°回転 ／ ホイールで拡大縮小 ／ ダブルクリックでモアイ爆発！</div>
           </div>
 
@@ -1341,6 +1380,7 @@
             <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
               <button type="button" id="mm3d-btn-drop" class="mm3d-pill">🌧️ もう一回降らせる</button>
               <button type="button" id="mm3d-btn-explode" class="mm3d-pill">💥 爆発＆再集合</button>
+              <button type="button" id="mm3d-btn-speed" class="mm3d-pill">⚡ 速度 1x</button>
               <button type="button" id="mm3d-btn-autorotate" class="mm3d-pill active">🔄 自動回転</button>
               <button type="button" id="mm3d-btn-wave" class="mm3d-pill active">🌊 ぷるぷる</button>
               <span style="width:1px; height:18px; background:rgba(255,255,255,0.12); margin:0 2px;"></span>
@@ -3728,7 +3768,7 @@
       } else if (tabId === 'stats') {
         syncAllExhibitionSales();
         if (window.updateStats) window.updateStats();
-        import('./moai_monument_3d.js?v=1')
+        import('./moai_monument_3d.js?v=2')
           .then((mod) => mod.default.mount({ db, doc, getDoc }))
           .catch((err) => console.error('[MoaiMonument3D] Load failed:', err));
       } else if (tabId === 'simulation' && window.renderSimulation) {
@@ -12697,6 +12737,8 @@
 
       // 3. Collect union of products & build SKU / Parent rows
       const allMaster = window.getFullMasterProducts ? window.getFullMasterProducts(window.customProductsData) : MASTER_PRODUCTS;
+      if (window.syncHideZeroReqCheckboxes) window.syncHideZeroReqCheckboxes();
+      const hideZeroReq = window.getHideZeroReqSetting ? window.getHideZeroReqSetting() : false;
       const viewMode = document.getElementById('multi-agg-view-mode')?.value || 'flat';
       const filterMode = document.getElementById('multi-agg-filter')?.value || 'all';
       const sortMode = document.getElementById('multi-agg-sort')?.value || 'shortage_desc';
@@ -12729,8 +12771,11 @@
 
       allMaster.forEach((p, masterIdx) => {
         const cleanParentName = (p.name || p.id || '').replace(/\n/g, ' ');
-        const vars = window.getProductVariants(p.id, false);
-        const hasVars = vars.length > 0;
+        const allMasterVars = window.getProductVariants(p.id, false);
+        const vars = allMasterVars.length > 0
+          ? (window.getMultiEventProductVariants ? window.getMultiEventProductVariants(p.id, multiAggSelectedEvents) : allMasterVars)
+          : [];
+        const hasVars = allMasterVars.length > 0;
 
         const isSelectedInAnyEvent = multiAggSelectedEvents.some(evKey => {
           const selIds = window.eventProductsData?.[evKey];
@@ -12738,6 +12783,7 @@
         });
 
         if (hasVars) {
+          if (vars.length === 0) return;
           let pPerEventReq = {};
           multiAggSelectedEvents.forEach(evKey => pPerEventReq[evKey] = 0);
           let pTotalReq = 0;
@@ -12752,7 +12798,9 @@
             let vTotalReq = 0;
             multiAggSelectedEvents.forEach(evKey => {
               const selIds = window.eventProductsData?.[evKey];
-              const isSelectedInThisEv = !selIds || selIds.includes(p.id);
+              const isSelectedInThisEv = window.isSkuSelectedInEvent
+                ? window.isSkuSelectedInEvent(evKey, p.id, v.skuId)
+                : (!selIds || selIds.includes(p.id));
               const prepMap = isSelectedInThisEv ? getEventAdoptedPrepMap(evKey) : {};
               const q = isSelectedInThisEv ? window.getSkuSimQty(prepMap, p.id, v) : 0;
               vPerEvent[evKey] = q;
@@ -13078,7 +13126,7 @@
       const categoryFilter = document.getElementById('multi-agg-category-filter')?.value || 'all';
       const priorityFilter = document.getElementById('multi-agg-priority-filter')?.value || 'all';
 
-      const matchesCommonFilters = (row) => {
+      const matchesBaseFilters = (row) => {
         if (unfinishedOnly && row.shortage <= 0) return false;
         if (filterMode === 'shortage' && row.shortage <= 0) return false;
         if (filterMode === 'required' && row.totalReq <= 0) return false;
@@ -13121,6 +13169,27 @@
         }
         return true;
       };
+
+      const matchesCommonFilters = (row) => {
+        if (!matchesBaseFilters(row)) return false;
+        if (hideZeroReq && row.totalReq <= 0) return false;
+        return true;
+      };
+
+      // Count how many items are hidden specifically by the "hide zero required" toggle
+      let hiddenZeroCount = 0;
+      if (hideZeroReq) {
+        hiddenZeroCount = flatSkuRows.filter(r => matchesBaseFilters(r) && r.totalReq <= 0).length;
+      }
+      const hiddenZeroBadgeEl = document.getElementById('multi-agg-hidden-zero-badge');
+      if (hiddenZeroBadgeEl) {
+        if (hideZeroReq && hiddenZeroCount > 0) {
+          hiddenZeroBadgeEl.style.display = 'inline-block';
+          hiddenZeroBadgeEl.textContent = `${hiddenZeroCount}件非表示`;
+        } else {
+          hiddenZeroBadgeEl.style.display = 'none';
+        }
+      }
 
       const renderEventColsVisible = showEvCols && multiAggSelectedEvents.length > 1;
       const eventHeadersHtml = renderEventColsVisible ? multiAggSelectedEvents.map(evKey => {
@@ -13190,7 +13259,19 @@
       if (viewMode === 'flat') {
         const filteredFlat = flatSkuRows.filter(matchesCommonFilters).sort(sortFn);
         if (filteredFlat.length === 0) {
-          tbodyHtml = `<tr><td colspan="${totalColSpan}" style="text-align:center; padding:36px; color:rgba(255,255,255,0.5);">条件に一致する作品・バリエーションがありません。</td></tr>`;
+          if (hideZeroReq && hiddenZeroCount > 0) {
+            tbodyHtml = `
+              <tr>
+                <td colspan="${totalColSpan}" style="text-align:center; padding:36px 20px; color:rgba(255,255,255,0.75);">
+                  <div style="font-size:22px; margin-bottom:6px;">🙈</div>
+                  <div style="font-weight:bold; margin-bottom:6px;">シミュレーションの必要数が 0 の作品・バリエーション（${hiddenZeroCount}件）を非表示にしています</div>
+                  <div style="font-size:12px; opacity:0.65; margin-bottom:12px;">必要数が未設定のイベントや、全件確認したい場合はこちらから表示できます。</div>
+                  <button type="button" class="btn" onclick="toggleHideZeroReq(false)" style="background:rgba(245,158,11,0.22); border:1px solid #f59e0b; color:#fde68a; font-weight:bold; padding:7px 14px; font-size:12px;">👁️ 予定なしも含めてすべて表示する</button>
+                </td>
+              </tr>`;
+          } else {
+            tbodyHtml = `<tr><td colspan="${totalColSpan}" style="text-align:center; padding:36px; color:rgba(255,255,255,0.5);">条件に一致する作品・バリエーションがありません。</td></tr>`;
+          }
         } else {
           tbodyHtml = filteredFlat.map(r => {
             displayedIds.push(r.rowId);
@@ -13252,12 +13333,28 @@
         // Tree View (Parent + Expandable SKU breakdown)
         const filteredParents = parentRows.filter(matchesCommonFilters).sort(sortFn);
         if (filteredParents.length === 0) {
-          tbodyHtml = `<tr><td colspan="${totalColSpan}" style="text-align:center; padding:36px; color:rgba(255,255,255,0.5);">条件に一致する作品がありません。</td></tr>`;
+          if (hideZeroReq && hiddenZeroCount > 0) {
+            tbodyHtml = `
+              <tr>
+                <td colspan="${totalColSpan}" style="text-align:center; padding:36px 20px; color:rgba(255,255,255,0.75);">
+                  <div style="font-size:22px; margin-bottom:6px;">🙈</div>
+                  <div style="font-weight:bold; margin-bottom:6px;">シミュレーションの必要数が 0 の作品・バリエーション（${hiddenZeroCount}件）を非表示にしています</div>
+                  <div style="font-size:12px; opacity:0.65; margin-bottom:12px;">必要数が未設定のイベントや、全件確認したい場合はこちらから表示できます。</div>
+                  <button type="button" class="btn" onclick="toggleHideZeroReq(false)" style="background:rgba(245,158,11,0.22); border:1px solid #f59e0b; color:#fde68a; font-weight:bold; padding:7px 14px; font-size:12px;">👁️ 予定なしも含めてすべて表示する</button>
+                </td>
+              </tr>`;
+          } else {
+            tbodyHtml = `<tr><td colspan="${totalColSpan}" style="text-align:center; padding:36px; color:rgba(255,255,255,0.5);">条件に一致する作品がありません。</td></tr>`;
+          }
         } else {
           filteredParents.forEach(pRow => {
             displayedIds.push(pRow.rowId);
             const isExpanded = window.variantExpandState?.agg?.[pRow.parentId] !== false;
             const isParentSel = selectedMultiAggItemId === pRow.rowId;
+            const visibleChildCount = pRow.hasVars
+              ? pRow.skuItems.filter(s => !(hideZeroReq && s.totalReq <= 0)).length
+              : 0;
+            const hiddenChildCount = pRow.hasVars ? Math.max(0, pRow.skuItems.length - visibleChildCount) : 0;
             const evCols = renderEventColsVisible ? multiAggSelectedEvents.map(evKey => {
               const val = pRow.perEventReq[evKey] || 0;
               return `<td style="color:${val > 0 ? '#fff' : 'rgba(255,255,255,0.25)'};">${val}</td>`;
@@ -13283,7 +13380,7 @@
                 <td>
                   ${pRow.hasVars ? `
                     <button type="button" onclick="event.stopPropagation(); toggleSingleVariantExpand('agg', '${pRow.parentId}')" style="background:rgba(0,210,255,0.15); border:1px solid rgba(0,210,255,0.4); color:var(--accent); font-size:11px; font-weight:bold; padding:2px 8px; border-radius:10px; cursor:pointer;">
-                      ${isExpanded ? '▼' : '▶'} ${pRow.varsCount}種内訳
+                      ${isExpanded ? '▼' : '▶'} ${visibleChildCount}種内訳${hiddenChildCount > 0 ? ` (他${hiddenChildCount}種非表示)` : ''}
                     </button>
                   ` : `<span style="font-size:12px; opacity:0.65;">無印</span>`}
                 </td>
@@ -13314,6 +13411,7 @@
             if (pRow.hasVars && isExpanded) {
               const sortedSkus = [...pRow.skuItems].sort(sortFn);
               sortedSkus.forEach(sRow => {
+                if (hideZeroReq && sRow.totalReq <= 0) return;
                 if (unfinishedOnly && sRow.shortage <= 0) return;
                 if (filterMode === 'shortage' && sRow.shortage <= 0) return;
                 if (filterMode === 'required' && sRow.totalReq <= 0) return;
@@ -13386,8 +13484,10 @@
         </table>
       `;
 
-      // Auto-select first row if current selection is empty or not in lookup
-      if (!selectedMultiAggItemId || !lastBuiltRowLookup[selectedMultiAggItemId]) {
+      // Auto-select first visible row if current selection is empty, missing, or hidden by zero-req filter
+      const selRowObj = selectedMultiAggItemId ? lastBuiltRowLookup[selectedMultiAggItemId] : null;
+      const isHiddenByZeroFilter = Boolean(hideZeroReq && selRowObj && selRowObj.totalReq <= 0 && displayedIds.length > 0);
+      if (!selectedMultiAggItemId || !selRowObj || isHiddenByZeroFilter) {
         selectedMultiAggItemId = displayedIds[0] || Object.keys(lastBuiltRowLookup)[0] || null;
         if (selectedMultiAggItemId) {
           const tr = container.querySelector(`tr[data-item-id="${selectedMultiAggItemId}"]`);
@@ -13419,10 +13519,15 @@
       const refEvLabel = allEvents[multiAggStockSourceEvent]?.label || multiAggStockSourceEvent;
 
       // If user clicked a Parent summary row that has variants, allow switching among its SKUs right inside the detail panel!
-      const vars = window.getProductVariants(parentId, false);
+      const hideZeroReq = window.getHideZeroReqSetting ? window.getHideZeroReqSetting() : false;
+      const allMasterVars = window.getProductVariants(parentId, false);
+      const vars = allMasterVars.length > 0
+        ? (window.getMultiEventProductVariants ? window.getMultiEventProductVariants(parentId, multiAggSelectedEvents) : allMasterVars)
+        : [];
       let activeSkuRow = row;
       if (row.type === 'parent' && row.hasVars && row.skuItems && row.skuItems.length > 0) {
-        activeSkuRow = row.skuItems[0];
+        const firstPlanned = hideZeroReq ? row.skuItems.find(s => s.totalReq > 0) : null;
+        activeSkuRow = firstPlanned || row.skuItems[0];
       }
       const targetStockId = activeSkuRow.skuId;
 
@@ -13460,16 +13565,26 @@
 
       // Variant selector tabs inside Detail Panel when product has variants
       let variantSelectorHtml = '';
-      if (vars.length > 0) {
+      if (allMasterVars.length > 0) {
         const parentRowObj = lastBuiltRowLookup[parentId];
+        const visibleTabVars = hideZeroReq
+          ? vars.filter(v => {
+              const sObj = lastBuiltRowLookup[v.skuId];
+              return v.skuId === targetStockId || (sObj && sObj.totalReq > 0);
+            })
+          : vars;
+        const hiddenZeroTabCount = Math.max(0, vars.length - visibleTabVars.length);
         variantSelectorHtml = `
           <div style="background:rgba(0,0,0,0.3); padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.06);">
-            <div style="font-size:10px; color:rgba(255,255,255,0.5); margin-bottom:6px; display:flex; justify-content:space-between;">
+            <div style="font-size:10px; color:rgba(255,255,255,0.5); margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
               <span>🎨 操作するバリエーション（SKU）を選択:</span>
-              ${parentRowObj ? `<span style="color:var(--accent);">シリーズ合計 必要:${parentRowObj.totalReq} / 在庫:${parentRowObj.currentStock} / 不足:${parentRowObj.shortage}</span>` : ''}
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                ${parentRowObj ? `<span style="color:var(--accent);">シリーズ合計 必要:${parentRowObj.totalReq} / 在庫:${parentRowObj.currentStock} / 不足:${parentRowObj.shortage}</span>` : ''}
+                <button type="button" onclick="openEventVariantSelectorModal('${parentId}')" style="background:rgba(0,210,255,0.12); border:1px solid rgba(0,210,255,0.35); color:var(--accent); font-size:10px; padding:2px 7px; border-radius:6px; cursor:pointer; font-weight:bold;">✅ 出品バリエ変更</button>
+              </div>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:5px;">
-              ${vars.map(v => {
+              ${visibleTabVars.map(v => {
                 const isAct = v.skuId === targetStockId;
                 const sObj = lastBuiltRowLookup[v.skuId];
                 const sShort = sObj ? sObj.shortage : 0;
@@ -13479,6 +13594,11 @@
                   </button>
                 `;
               }).join('')}
+              ${hiddenZeroTabCount > 0 ? `
+                <button type="button" onclick="toggleHideZeroReq(false)" style="font-size:10px; padding:4px 8px; border-radius:6px; cursor:pointer; background:rgba(245,158,11,0.12); border:1px dashed rgba(245,158,11,0.45); color:#fde68a;" title="必要数0のバリエーションも表示する">
+                  🙈 +予定なし ${hiddenZeroTabCount}種を表示
+                </button>
+              ` : ''}
             </div>
           </div>
         `;
