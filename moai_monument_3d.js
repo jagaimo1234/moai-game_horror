@@ -184,6 +184,8 @@ class MoaiMonument3DController {
     this.resizeObserver = null;
     this.dummy = null;
     this.tmpColor = null;
+    this.desiredDistance = null;
+    this.defaultCameraState = null;
 
     this.dbCtx = null;
   }
@@ -340,14 +342,45 @@ class MoaiMonument3DController {
     this.starsMesh = new THREE.Points(starGeo, starMat);
     this.scene.add(this.starsMesh);
 
+    this.renderer.domElement.style.touchAction = 'none';
+
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.06;
+    this.controls.dampingFactor = 0.08;
+    this.controls.enableZoom = true;
+    this.controls.zoomSpeed = 0.45; // タッチピンチも穏やかに
     this.controls.autoRotate = this.autoRotate;
     this.controls.autoRotateSpeed = 0.85;
-    this.controls.maxDistance = 140;
-    this.controls.minDistance = 2.5;
+    this.controls.maxDistance = 85;
+    this.controls.minDistance = 4.0;
+    this.controls.maxPolarAngle = Math.PI * 0.49;
     this.controls.target.set(0, 3.5, 0);
+
+    // タッチ操作開始時はホイール補間を解除して競合を防ぐ
+    this.controls.addEventListener('start', () => {
+      this.desiredDistance = null;
+    });
+
+    // OrbitControls標準のホイール拡大縮小はトラックパッドや高速ホイールで急変しやすいため、
+    // 移動量に比例した滑らかなカスタムズームに差し替える
+    this.renderer.domElement.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      let dy = e.deltaY;
+      if (e.deltaMode === 1) dy *= 28;
+      else if (e.deltaMode === 2) dy *= 240;
+      if (e.ctrlKey) dy *= 2.5; // トラックパッドのピンチ操作
+
+      const clamped = Math.max(-120, Math.min(120, dy));
+      const curDist = this.camera.position.distanceTo(this.controls.target);
+      const baseDist = (this.desiredDistance !== null) ? this.desiredDistance : curDist;
+      const factor = Math.exp(clamped * 0.0009);
+      this.desiredDistance = Math.max(
+        this.controls.minDistance,
+        Math.min(this.controls.maxDistance, baseDist * factor)
+      );
+    }, { passive: false, capture: true });
 
     this.renderer.domElement.addEventListener('dblclick', () => {
       this.triggerExplosion();
@@ -1371,6 +1404,8 @@ class MoaiMonument3DController {
     }
 
     if (onlyDropFromIndex < 0) {
+      this.desiredDistance = null;
+      this.controls.maxPolarAngle = (this.formation === 'planet') ? Math.PI : Math.PI * 0.49;
       this.controls.target.set(0, focusY, 0);
       if (preferredCamPos) {
         this.camera.position.set(preferredCamPos[0], preferredCamPos[1], preferredCamPos[2]);
@@ -1381,6 +1416,11 @@ class MoaiMonument3DController {
         if (curDir.y < 2.2) curDir.y = camDist * 0.38;
         this.camera.position.copy(this.controls.target).add(curDir);
       }
+      this.controls.maxDistance = Math.max(70, camDist * 2.6);
+      this.defaultCameraState = {
+        target: this.controls.target.clone(),
+        position: this.camera.position.clone(),
+      };
     }
 
     this.updateSummaryUI();
@@ -1452,6 +1492,19 @@ class MoaiMonument3DController {
       if (this.controls) {
         this.controls.autoRotate = this.autoRotate;
         this.controls.update();
+        if (this.desiredDistance !== null) {
+          const offset = this.camera.position.clone().sub(this.controls.target);
+          const curDist = offset.length();
+          if (curDist > 0.001) {
+            const alpha = 1 - Math.exp(-14 * dt);
+            const nextDist = curDist + (this.desiredDistance - curDist) * alpha;
+            offset.multiplyScalar(nextDist / curDist);
+            this.camera.position.copy(this.controls.target).add(offset);
+            if (Math.abs(this.desiredDistance - nextDist) < 0.02) {
+              this.desiredDistance = null;
+            }
+          }
+        }
       }
       if (this.renderer && this.scene && this.camera) {
         this.renderer.render(this.scene, this.camera);
@@ -1738,7 +1791,33 @@ class MoaiMonument3DController {
     }
   }
 
+  zoomBy(ratio) {
+    if (!this.camera || !this.controls) return;
+    const curDist = this.camera.position.distanceTo(this.controls.target);
+    const baseDist = (this.desiredDistance !== null) ? this.desiredDistance : curDist;
+    this.desiredDistance = Math.max(
+      this.controls.minDistance,
+      Math.min(this.controls.maxDistance, baseDist * ratio)
+    );
+  }
+
+  resetCamera() {
+    if (!this.camera || !this.controls || !this.defaultCameraState) return;
+    this.desiredDistance = null;
+    this.controls.target.copy(this.defaultCameraState.target);
+    this.camera.position.copy(this.defaultCameraState.position);
+    this.controls.update();
+  }
+
   bindUIControls() {
+    const zoomInBtn = document.getElementById('mm3d-btn-zoom-in');
+    if (zoomInBtn) zoomInBtn.addEventListener('click', () => this.zoomBy(0.82));
+
+    const zoomOutBtn = document.getElementById('mm3d-btn-zoom-out');
+    if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => this.zoomBy(1.22));
+
+    const zoomResetBtn = document.getElementById('mm3d-btn-zoom-reset');
+    if (zoomResetBtn) zoomResetBtn.addEventListener('click', () => this.resetCamera());
     document.querySelectorAll('[data-mm3d-formation]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-mm3d-formation');

@@ -1279,10 +1279,38 @@
           border-radius: 999px;
           backdrop-filter: blur(6px);
           pointer-events: none;
-          max-width: calc(100% - 24px);
+          max-width: calc(100% - 140px);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+        }
+        .mm3d-zoom-controls {
+          position: absolute;
+          right: 12px;
+          top: 10px;
+          display: flex;
+          gap: 5px;
+          z-index: 3;
+        }
+        .mm3d-zoom-btn {
+          width: 32px;
+          height: 32px;
+          border-radius: 8px;
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          background: rgba(9, 13, 22, 0.78);
+          color: #e2e8f0;
+          font-size: 15px;
+          font-weight: bold;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          backdrop-filter: blur(6px);
+          transition: all 0.15s ease;
+        }
+        .mm3d-zoom-btn:hover {
+          background: rgba(0, 210, 255, 0.28);
+          border-color: rgba(0, 210, 255, 0.6);
         }
         .mm3d-legend {
           display: flex;
@@ -1372,7 +1400,12 @@
               <div id="mm3d-loading-text">おすわりモアイ 3Dモニュメントを起動準備中...</div>
             </div>
             <div id="mm3d-story-badge" class="mm3d-story-badge">🏛️ モアイ・ピラミッド</div>
-            <div class="mm3d-overlay-hint">🖱️ ドラッグで360°回転 ／ ホイールで拡大縮小 ／ ダブルクリックでモアイ爆発！</div>
+            <div class="mm3d-zoom-controls">
+              <button type="button" id="mm3d-btn-zoom-in" class="mm3d-zoom-btn" title="拡大">＋</button>
+              <button type="button" id="mm3d-btn-zoom-out" class="mm3d-zoom-btn" title="縮小">－</button>
+              <button type="button" id="mm3d-btn-zoom-reset" class="mm3d-zoom-btn" title="視点をリセット">🎯</button>
+            </div>
+            <div class="mm3d-overlay-hint">🖱️ ドラッグで360°回転 ／ ホイールで滑らか拡大縮小 ／ ダブルクリックでモアイ爆発！</div>
           </div>
 
           <!-- アクション・カラー・お遊び増量バー -->
@@ -3768,7 +3801,7 @@
       } else if (tabId === 'stats') {
         syncAllExhibitionSales();
         if (window.updateStats) window.updateStats();
-        import('./moai_monument_3d.js?v=2')
+        import('./moai_monument_3d.js?v=3')
           .then((mod) => mod.default.mount({ db, doc, getDoc }))
           .catch((err) => console.error('[MoaiMonument3D] Load failed:', err));
       } else if (tabId === 'simulation' && window.renderSimulation) {
