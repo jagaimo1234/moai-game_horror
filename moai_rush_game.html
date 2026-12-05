@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>🗿 MOAI CANNON RUSH! — 販売数モアイ大軍団バトル</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #070b14; color: #f8fafc;
+      font-family: 'Helvetica Neue', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+      touch-action: none;
+    }
+    #game-canvas-wrap {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+    }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed; top: 12px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 10px; pointer-events: none; z-index: 20;
+    }
+    .hud-card {
+      background: rgba(9, 14, 26, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 14px; padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+    .ammo-num {
+      font-size: clamp(22px, 4vw, 32px); font-weight: 900; line-height: 1;
+      background: linear-gradient(135deg, #38bdf8, #34d399, #fde047);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hud-label { font-size: 10.5px; color: #94a3b8; font-weight: 700; letter-spacing: 0.5px; }
+
+    /* Boss HP Bar */
+    .boss-bar-wrap {
+      flex: 1 1 280px; max-width: 460px; margin: 0 auto;
+      background: rgba(15, 10, 24, 0.84);
+      border: 1px solid rgba(251, 113, 133, 0.5);
+      border-radius: 14px; padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      text-align: center;
+    }
+    .boss-name {
+      font-size: 13px; font-weight: 900; color: #fda4af;
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;
+    }
+    .boss-track {
+      width: 100%; height: 12px; background: rgba(255,255,255,0.12);
+      border-radius: 999px; overflow: hidden;
+    }
+    .boss-fill {
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, #f43f5e, #fb923c, #fde047);
+      transition: width 0.12s ease-out;
+    }
+
+    /* Live Battalion Banner */
+    #battalion-toast {
+      position: fixed; top: 88px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      color: #fde047; font-size: 13px; font-weight: 900;
+      padding: 6px 16px; border-radius: 999px;
+      z-index: 22; pointer-events: none;
+      opacity: 0; transition: opacity 0.25s ease, transform 0.25s ease;
+      white-space: nowrap; box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
+    #battalion-toast.show { opacity: 1; transform: translateX(-50%) translateY(4px); }
+
+    /* Bottom Controls & King Ult */
+    .hud-bottom {
+      position: fixed; bottom: 16px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      gap: 12px; pointer-events: none; z-index: 20;
+    }
+    .ult-btn {
+      pointer-events: auto;
+      background: linear-gradient(135deg, #475569, #334155);
+      border: 2px solid rgba(255,255,255,0.2);
+      color: #cbd5e1; border-radius: 16px;
+      padding: 10px 18px; font-size: 13px; font-weight: 900;
+      cursor: not-allowed; transition: all 0.2s ease;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      min-width: 170px;
+    }
+    .ult-btn.ready {
+      background: linear-gradient(135deg, #f59e0b, #eab308, #fde047);
+      color: #1c1917; border-color: #fff;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.7);
+      animation: ultPulse 0.85s infinite alternate;
+    }
+    @keyframes ultPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+    .ult-meter {
+      width: 100%; height: 6px; background: rgba(0,0,0,0.35);
+      border-radius: 999px; overflow: hidden;
+    }
+    .ult-meter-fill {
+      height: 100%; width: 0%; background: #fde047; transition: width 0.1s linear;
+    }
+
+    .mini-btn {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #e2e8f0; border-radius: 10px;
+      padding: 7px 12px; font-size: 12px; font-weight: 700;
+      cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .mini-btn:hover { background: rgba(56, 189, 248, 0.25); border-color: #38bdf8; }
+
+    /* Center Overlay Modal (Start / Stage Clear / Game Over) */
+    .overlay-screen {
+      position: fixed; inset: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.72), rgba(5, 8, 16, 0.92));
+      backdrop-filter: blur(6px); padding: 20px;
+    }
+    .overlay-card {
+      max-width: 520px; width: 100%;
+      background: linear-gradient(160deg, #131b2e 0%, #0b101d 100%);
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      border-radius: 22px; padding: 26px 24px; text-align: center;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+    }
+    .title-glow {
+      font-size: clamp(24px, 5vw, 34px); font-weight: 900;
+      background: linear-gradient(135deg, #38bdf8 0%, #34d399 50%, #fde047 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .army-summary {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px; padding: 14px; margin: 14px 0 18px;
+    }
+    .battalion-chips {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px;
+    }
+    .b-chip {
+      font-size: 11px; padding: 3px 9px; border-radius: 999px;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+      display: inline-flex; align-items: center; gap: 5px; color: #e2e8f0;
+    }
+    .b-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .primary-cta {
+      width: 100%; padding: 15px 22px; border-radius: 14px; border: none;
+      background: linear-gradient(135deg, #00d2ff 0%, #10b981 100%);
+      color: #03151a; font-size: 17px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 10px 28px rgba(0, 210, 255, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .primary-cta:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(0, 210, 255, 0.55); }
+    .primary-cta:disabled { opacity: 0.5; cursor: wait; }
+
+    .stage-select-row {
+      display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .stage-pill {
+      padding: 6px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15);
+      color: #cbd5e1; cursor: pointer;
+    }
+    .stage-pill.active {
+      background: linear-gradient(135deg, #f59e0b, #fb7185);
+      color: #111; border-color: transparent;
+    }
+
+    .floating-dmg {
+      position: fixed; pointer-events: none; z-index: 30;
+      font-weight: 900; text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+      animation: floatUp 0.85s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+      40% { opacity: 1; transform: translate(-50%, -26px) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -62px) scale(0.95); }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-canvas-wrap"></div>
+
+  <!-- Top HUD -->
+  <div class="hud-top">
+    <div class="hud-card">
+      <div class="hud-label">🗿 残り出撃モアイ（販売実績兵力）</div>
+      <div style="display:flex; align-items:baseline; gap:6px; margin-top:2px;">
+        <span id="hud-ammo" class="ammo-num">---</span>
+        <span style="font-size:12px; color:#94a3b8; font-weight:700;">体</span>
+      </div>
+      <div id="hud-field-info" style="font-size:11px; color:#6ee7b7; margin-top:2px;">戦場: 0体 / 撃破: 0</div>
+    </div>
+
+    <div class="boss-bar-wrap" id="boss-bar-wrap" style="display:none;">
+      <div class="boss-name">
+        <span id="hud-boss-name">🥬 セロリ要塞</span>
+        <span id="hud-boss-hp" style="color:#fde047;">500 / 500</span>
+      </div>
+      <div class="boss-track"><div id="hud-boss-fill" class="boss-fill"></div></div>
+    </div>
+
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button type="button" id="btn-sound" class="mini-btn" title="効果音 ON/OFF">🔊 音ON</button>
+      <a href="pos.html" class="mini-btn">↩ POSへ</a>
+    </div>
+  </div>
+
+  <div id="battalion-toast">📣 デザフェス64部隊 投入！</div>
+
+  <!-- Bottom HUD -->
+  <div class="hud-bottom" id="hud-bottom" style="display:none;">
+    <div class="hud-card" style="font-size:11.5px; color:#cbd5e1; max-width:260px;">
+      <div>🖱️ 左右移動 / ドラッグで照準</div>
+      <div style="color:#38bdf8; margin-top:2px;">青い<strong>×2 / ＋15 ゲート</strong>を通して大増殖させよう！</div>
+    </div>
+
+    <button type="button" id="btn-king-ult" class="ult-btn" disabled>
+      <span id="ult-label">👑 黄金キングモアイ (0%)</span>
+      <div class="ult-meter"><div id="ult-fill" class="ult-meter-fill"></div></div>
+    </button>
+  </div>
+
+  <!-- Title / Start Overlay -->
+  <div id="start-overlay" class="overlay-screen">
+    <div class="overlay-card">
+      <div style="font-size:11px; letter-spacing:2px; color:#38bdf8; font-weight:800;">POS SALES POWERED 3D ARCADE</div>
+      <h1 class="title-glow">🗿 MOAI CANNON RUSH!</h1>
+      <p style="font-size:13px; color:#cbd5e1; line-height:1.6;">
+        これまでお客さんの元へ送り出した<strong>リアル販売数</strong>が、そのままキミの<strong>モアイ大軍団の兵力</strong>になる！<br>
+        増殖ゲートを通して数百〜数千体の<strong>おすわりモアイ津波</strong>でセロリ魔王軍を吹き飛ばせ！
+      </p>
+
+      <div class="army-summary">
+        <div style="font-size:12px; color:#94a3b8; font-weight:bold;">🔥 現在のリアル販売兵力（Firestore連動）</div>
+        <div style="display:flex; justify-content:center; align-items:baseline; gap:6px; margin-top:4px;">
+          <span id="start-total-army" class="ammo-num" style="font-size:44px;">---</span>
+          <span style="font-size:16px; font-weight:900; color:#e2e8f0;">体 出撃可能！</span>
+        </div>
+        <div id="start-battalion-chips" class="battalion-chips">
+          <span class="b-chip">📡 販売実績と3Dモアイを読み込み中...</span>
+        </div>
+      </div>
+
+      <div style="font-size:11.5px; color:#94a3b8; margin-bottom:8px; font-weight:bold;">⚔️ 挑戦ステージを選択</div>
+      <div class="stage-select-row" id="stage-select-row"></div>
+
+      <button type="button" id="btn-start-game" class="primary-cta" disabled>🗿 3Dモアイ軍団を準備中...</button>
+      <div id="start-highscore" style="font-size:11.5px; color:#fde047; margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- Result Overlay -->
+  <div id="result-overlay" class="overlay-screen" style="display:none;">
+    <div class="overlay-card">
+      <div id="res-emoji" style="font-size:52px; margin-bottom:6px;">🎉</div>
+      <h2 id="res-title" class="title-glow">STAGE CLEAR!</h2>
+      <p id="res-desc" style="font-size:13.5px; color:#e2e8f0; line-height:1.6; margin-bottom:14px;"></p>
+      <div class="army-summary" id="res-stats" style="font-size:13px; line-height:1.9; color:#cbd5e1;"></div>
+      <div style="display:flex; gap:10px;">
+        <button type="button" id="btn-retry-stage" class="mini-btn" style="flex:1; justify-content:center; padding:13px; font-size:14px;">🔁 もう一回</button>
+        <button type="button" id="btn-next-stage" class="primary-cta" style="flex:1.6; padding:13px; font-size:15px;">🚀 次のステージへ！</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // =====================================================================
+    // 🎵 Web Audio API ゼロ依存レトロ＆爽快サウンドエンジン
+    // =====================================================================
+    class SoundFX {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+        this.lastPop = 0;
+        this.lastHit = 0;
+      }
+      unlock() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      }
+      playTone(freq, endFreq, dur, type = 'triangle', gainVal = 0.08) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + dur);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      }
+      shoot() {
+        const t = performance.now();
+        if (t - this.lastPop < 45) return;
+        this.lastPop = t;
+        this.playTone(320 + Math.random() * 120, 140, 0.06, 'triangle', 0.055);
+      }
+      multiply() {
+        this.playTone(520, 1080, 0.14, 'sine', 0.09);
+      }
+      badGate() {
+        this.playTone(220, 85, 0.16, 'sawtooth', 0.07);
+      }
+      hit() {
+        const t = performance.now();
+        if (t - this.lastHit < 40) return;
+        this.lastHit = t;
+        this.playTone(170, 60, 0.07, 'square', 0.045);
+      }
+      kingLaunch() {
+        this.playTone(260, 880, 0.35, 'sawtooth', 0.12);
+        setTimeout(() => this.playTone(520, 1240, 0.3, 'triangle', 0.11), 90);
+      }
+      victory() {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, f * 1.03, 0.25, 'triangle', 0.11), i * 110);
+        });
+      }
+      defeat() {
+        [330, 277, 220, 165].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, f * 0.9, 0.28, 'sawtooth', 0.09), i * 130);
+        });
+      }
+    }
+    const sfx = new SoundFX();
+
+    // =====================================================================
+    // 📊 Firestore からリアル販売実績を読み込んで部隊編成！
+    // =====================================================================
+    const EVENT_KEYS = [
+      { key: 'kurima', label: 'クリマ54隊', color: '#22d3ee' },
+      { key: 'designfesta', label: 'デザフェス63隊', color: '#fb7185' },
+      { key: 'hmj', label: 'HMJ 7月隊', color: '#fbbf24' },
+      { key: 'Kanazawa2026', label: '金沢HM隊', color: '#fb923c' },
+      { key: 'designfesta64', label: 'デザフェス64隊', color: '#a78bfa' },
+      { key: 'sapporo2026', label: 'モノヴィレ隊', color: '#38bdf8' },
+      { key: 'osakahmj20261212', label: '大阪HMJ隊', color: '#34d399' },
+      { key: 'minne', label: 'minne隊', color: '#f472b6' },
+    ];
+
+    const STAGES = [
+      { id: 0, name: '🥬 セロリ前哨基地', bossHp: 380, enemyRate: 1.7, enemyHp: 1, enemySpeed: 4.5, bossColor: '#22c55e', badge: 'Lv.1 準備運動' },
+      { id: 1, name: '📦 在庫の山ゴーレム', bossHp: 850, enemyRate: 2.5, enemyHp: 2, enemySpeed: 5.2, bossColor: '#f59e0b', badge: 'Lv.2 本番' },
+      { id: 2, name: '🌧️ 雨天中止の暗雲要塞', bossHp: 1500, enemyRate: 3.3, enemyHp: 2, enemySpeed: 5.9, bossColor: '#6366f1', badge: 'Lv.3 610体激戦' },
+      { id: 3, name: '👹 巨大セロリ大魔王', bossHp: 2400, enemyRate: 4.2, enemyHp: 3, enemySpeed: 6.5, bossColor: '#ef4444', badge: 'Lv.4 増殖必須' },
+      { id: 4, name: '🌌 銀河セロリ皇帝（超難関）', bossHp: 4000, enemyRate: 5.2, enemyHp: 4, enemySpeed: 7.2, bossColor: '#ec4899', badge: 'Lv.5 伝説' },
+    ];
+
+    let battalions = [];
+    let totalRealSales = 0;
+    let selectedStageIdx = 0;
+
+    async function loadRealSalesArmy() {
+      const legacyOffset = parseInt(localStorage.getItem('moai_monument_legacy_offset_v1') || '0', 10) || 0;
+      const found = [];
+
+      await Promise.all(EVENT_KEYS.map(async (ev) => {
+        try {
+          const res = await fetch(`https://firestore.googleapis.com/v1/projects/moai-catalog/databases/(default)/documents/settings/sales_${encodeURIComponent(ev.key)}`);
+          if (!res.ok) return;
+          const json = await res.json();
+          const vals = json?.fields?.records?.arrayValue?.values || [];
+          let qty = 0;
+          vals.forEach((v) => {
+            const items = v.mapValue?.fields?.items?.arrayValue?.values || [];
+            items.forEach((it) => {
+              qty += Number(it.mapValue?.fields?.qty?.integerValue || it.mapValue?.fields?.qty?.doubleValue || 1);
+            });
+          });
+          if (qty > 0) {
+            found.push({ ...ev, count: qty });
+          }
+        } catch (e) {
+          console.warn('Sales load skip:', ev.key, e);
+        }
+      }));
+
+      // 元のイベント順を維持
+      found.sort((a, b) => EVENT_KEYS.findIndex(e => e.key === a.key) - EVENT_KEYS.findIndex(e => e.key === b.key));
+      if (legacyOffset > 0) {
+        found.unshift({ key: 'legacy', label: '伝説の初期隊', color: '#94a3b8', count: legacyOffset });
+      }
+      if (found.length === 0) {
+        // オフライン時のフォールバック
+        found.push({ key: 'offline', label: 'モアイ精鋭隊', color: '#38bdf8', count: 300 });
+      }
+
+      battalions = found;
+      totalRealSales = found.reduce((s, b) => s + b.count, 0);
+
+      document.getElementById('start-total-army').textContent = totalRealSales.toLocaleString();
+      document.getElementById('hud-ammo').textContent = totalRealSales.toLocaleString();
+      document.getElementById('start-battalion-chips').innerHTML = found
+        .map(b => `<span class="b-chip"><span class="b-dot" style="background:${b.color};"></span>${b.label} <strong>${b.count}</strong>体</span>`)
+        .join('');
+    }
+
+    // =====================================================================
+    // 🎮 3D Three.js エンジン＆ゲーム本体
+    // =====================================================================
+    const LANE_HALF_W = 8.2;
+    const CANNON_Z = 14.5;
+    const BOSS_Z = -19.0;
+    const MAX_FIELD_MOAIS = 1800;
+    const MAX_ENEMIES = 320;
+    const MAX_PARTICLES = 280;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#070b14');
+    scene.fog = new THREE.FogExp2('#070b14', 0.015);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 17.5, 25.5);
+    camera.lookAt(0, 0.5, -2.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.getElementById('game-canvas-wrap').appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95));
+    const sun = new THREE.DirectionalLight(0xfff5e4, 1.9);
+    sun.position.set(12, 28, 16);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -22;
+    sun.shadow.camera.right = 22;
+    sun.shadow.camera.top = 26;
+    sun.shadow.camera.bottom = -26;
+    scene.add(sun);
+
+    const rim = new THREE.DirectionalLight(0x00d2ff, 0.95);
+    rim.position.set(-14, 10, -16);
+    scene.add(rim);
+
+    // 戦場ブリッジ（ネオンロード）
+    const road = new THREE.Mesh(
+      new THREE.BoxGeometry(LANE_HALF_W * 2 + 1.4, 0.6, 40),
+      new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.78, metalness: 0.2 })
+    );
+    road.position.set(0, -0.3, -2);
+    road.receiveShadow = true;
+    scene.add(road);
+
+    // 両サイドのネオンガードレール
+    const railMat = new THREE.MeshBasicMaterial({ color: '#00d2ff' });
+    [-LANE_HALF_W - 0.55, LANE_HALF_W + 0.55].forEach((rx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.55, 40), railMat);
+      rail.position.set(rx, 0.25, -2);
+      scene.add(rail);
+    });
+
+    // 防衛ライン（これを超えられるとピンチ！）
+    const dangerLine = new THREE.Mesh(
+      new THREE.PlaneGeometry(LANE_HALF_W * 2, 0.45),
+      new THREE.MeshBasicMaterial({ color: '#f43f5e', transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+    );
+    dangerLine.rotation.x = -Math.PI / 2;
+    dangerLine.position.set(0, 0.03, CANNON_Z - 1.6);
+    scene.add(dangerLine);
+
+    // 🔫 プレイヤーの「モアイキャノン」
+    const cannonGroup = new THREE.Group();
+    cannonGroup.position.set(0, 0, CANNON_Z);
+    const cannonBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.35, 1.65, 0.9, 16),
+      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.75 })
+    );
+    cannonBase.position.y = 0.45;
+    cannonGroup.add(cannonBase);
+
+    const cannonBarrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.68, 0.95, 2.8, 16),
+      new THREE.MeshStandardMaterial({ color: '#00d2ff', roughness: 0.25, metalness: 0.65 })
+    );
+    cannonBarrel.rotation.x = Math.PI / 2 - 0.12;
+    cannonBarrel.position.set(0, 1.15, -1.1);
+    cannonGroup.add(cannonBarrel);
+
+    const cannonGlow = new THREE.Mesh(
+      new THREE.TorusGeometry(0.72, 0.12, 10, 24),
+      new THREE.MeshBasicMaterial({ color: '#fde047' })
+    );
+    cannonGlow.position.set(0, 1.32, -2.45);
+    cannonGroup.add(cannonGlow);
+    scene.add(cannonGroup);
+
+    // 👹 敵ボス要塞グループ
+    const bossGroup = new THREE.Group();
+    bossGroup.position.set(0, 0, BOSS_Z);
+    const bossBodyMat = new THREE.MeshStandardMaterial({ color: '#22c55e', roughness: 0.45, metalness: 0.25 });
+    const bossTower = new THREE.Mesh(new THREE.BoxGeometry(8.5, 5.2, 4.2), bossBodyMat);
+    bossTower.position.y = 2.6;
+    bossTower.castShadow = true;
+    bossGroup.add(bossTower);
+
+    // ボスの怒り目玉
+    const eyeMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: '#111827' });
+    [-2.0, 2.0].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 12), eyeMat);
+      eye.position.set(ex, 3.4, 2.05);
+      bossGroup.add(eye);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), pupilMat);
+      pupil.position.set(ex, 3.35, 2.65);
+      bossGroup.add(pupil);
+    });
+    // ボスのセロリ冠（トゲトゲ）
+    const crownMat = new THREE.MeshStandardMaterial({ color: '#4ade80', roughness: 0.5 });
+    for (let c = -3; c <= 3; c++) {
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.4, 6), crownMat);
+      leaf.position.set(c * 1.15, 6.2, 0);
+      leaf.rotation.z = -c * 0.12;
+      bossGroup.add(leaf);
+    }
+    scene.add(bossGroup);
+
+    // 🗿 おすわりモアイ InstancedMesh
+    let moaiInstanced = null;
+    let modelReady = false;
+
+    async function loadMoaiModel() {
+      const loader = new GLTFLoader();
+      return new Promise((resolve, reject) => {
+        loader.load('models/osuwari_moai_lite.glb?v=1', (gltf) => {
+          let found = null;
+          gltf.scene.traverse((c) => { if (!found && c.isMesh && c.geometry) found = c; });
+          if (!found) return reject(new Error('No mesh in GLB'));
+
+          const geom = found.geometry.clone();
+          geom.computeBoundingBox();
+          const box = geom.boundingBox;
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const sc = size.y > 0 ? 1.05 / size.y : 1.0;
+          geom.translate(-center.x, -box.min.y, -center.z);
+          geom.scale(sc, sc, sc);
+          geom.computeVertexNormals();
+
+          const origMat = Array.isArray(found.material) ? found.material[0] : found.material;
+          const mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial({ color: '#ffffff' });
+          if (typeof mat.metalness === 'number') mat.metalness = Math.min(mat.metalness, 0.25);
+          if (typeof mat.roughness === 'number') mat.roughness = Math.max(mat.roughness, 0.52);
+          mat.color = new THREE.Color('#ffffff');
+
+          moaiInstanced = new THREE.InstancedMesh(geom, mat, MAX_FIELD_MOAIS);
+          moaiInstanced.castShadow = true;
+          moaiInstanced.frustumCulled = false;
+          moaiInstanced.count = 0;
+          scene.add(moaiInstanced);
+          modelReady = true;
+          resolve();
+        }, undefined, reject);
+      });
+    }
+
+    // 🥬 敵（セロリ兵団）InstancedMesh
+    const enemyGeo = new THREE.CylinderGeometry(0.45, 0.55, 1.35, 8);
+    enemyGeo.translate(0, 0.68, 0);
+    const enemyMat = new THREE.MeshStandardMaterial({ color: '#4ade80', roughness: 0.5, metalness: 0.1 });
+    const enemyInstanced = new THREE.InstancedMesh(enemyGeo, enemyMat, MAX_ENEMIES);
+    enemyInstanced.castShadow = true;
+    enemyInstanced.frustumCulled = false;
+    enemyInstanced.count = 0;
+    scene.add(enemyInstanced);
+
+    // ✨ 撃破パーティクル InstancedMesh
+    const partGeo = new THREE.OctahedronGeometry(0.26, 0);
+    const partMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const partInstanced = new THREE.InstancedMesh(partGeo, partMat, MAX_PARTICLES);
+    partInstanced.frustumCulled = false;
+    partInstanced.count = 0;
+    scene.add(partInstanced);
+
+    // 🚪 増殖ゲート管理
+    const gatesGroup = new THREE.Group();
+    scene.add(gatesGroup);
+    let activeGates = [];
+
+    function createGateTexture(text, isGood) {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 128;
+      const ctx = cv.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 256, 128);
+      if (isGood) {
+        grad.addColorStop(0, 'rgba(6, 182, 212, 0.85)');
+        grad.addColorStop(1, 'rgba(16, 185, 129, 0.85)');
+      } else {
+        grad.addColorStop(0, 'rgba(239, 68, 68, 0.82)');
+        grad.addColorStop(1, 'rgba(190, 18, 60, 0.82)');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 248, 120);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 62px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 68);
+      const tex = new THREE.CanvasTexture(cv);
+      return tex;
+    }
+
+    function buildStageGates() {
+      while (gatesGroup.children.length) gatesGroup.remove(gatesGroup.children[0]);
+      activeGates = [];
+
+      const configs = [
+        { z: 4.0, baseX: -3.4, amp: 3.2, speed: 1.35, width: 4.8, type: 'mul', val: 2, label: '×2', good: true },
+        { z: 4.0, baseX: 3.6, amp: 2.8, speed: -1.1, width: 4.2, type: 'add', val: 8, label: '+8', good: true },
+        { z: -4.2, baseX: 0.0, amp: 5.0, speed: 1.65, width: 4.8, type: 'mul', val: 3, label: '×3', good: true },
+        { z: -10.5, baseX: -3.2, amp: 3.5, speed: -1.45, width: 4.4, type: 'add', val: 15, label: '+15', good: true },
+        { z: -10.5, baseX: 3.8, amp: 2.5, speed: 1.2, width: 3.6, type: 'sub', val: 0.5, label: '÷2', good: false },
+      ];
+
+      configs.forEach((cfg, idx) => {
+        const g = new THREE.Group();
+        const tex = createGateTexture(cfg.label, cfg.good);
+        const panel = new THREE.Mesh(
+          new THREE.PlaneGeometry(cfg.width, 2.3),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+        );
+        panel.position.y = 1.25;
+        g.add(panel);
+
+        const postMat = new THREE.MeshStandardMaterial({ color: cfg.good ? '#38bdf8' : '#fb7185', metalness: 0.6, roughness: 0.3 });
+        [-cfg.width / 2, cfg.width / 2].forEach((px) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.5, 8), postMat);
+          post.position.set(px, 1.25, 0);
+          g.add(post);
+        });
+
+        g.position.set(cfg.baseX, 0, cfg.z);
+        gatesGroup.add(g);
+        activeGates.push({ ...cfg, id: idx + 1, mesh: g, x: cfg.baseX, phase: idx * 1.4 });
+      });
+    }
+
+    // =====================================================================
+    // 🕹️ ゲーム状態＆リアルタイム物理ループ
+    // =====================================================================
+    const state = {
+      running: false,
+      stageIdx: 0,
+      ammoQueue: [],      // [{ color, label }]
+      ammoIndex: 0,
+      lastBattalionLabel: '',
+      bossHp: 500,
+      bossMaxHp: 500,
+      bossFlash: 0,
+      ultCharge: 0,       // 0..100
+      cannonX: 0,
+      targetCannonX: 0,
+      firing: true,       // プレイ中は自動で気持ちよく連射（クリック/長押しでさらにブースト！）
+      boostFire: false,
+      fireTimer: 0,
+      enemySpawnTimer: 0,
+      moais: [],          // [{ x, z, vx, vz, color, isKing, hp, hitGates: Set, hopPhase }]
+      enemies: [],        // [{ x, z, vx, vz, hp, maxHp, scale, color }]
+      particles: [],      // [{ x, y, z, vx, vy, vz, life, color }]
+      killedEnemies: 0,
+      totalSpawned: 0,
+      maxSwarm: 0,
+      shakeTime: 0,
+      startTime: 0,
+      clock: 0,
+    };
+
+    const dummy = new THREE.Object3D();
+    const tmpColor = new THREE.Color();
+
+    function spawnParticles(x, y, z, colorHex, count = 6) {
+      for (let i = 0; i < count; i++) {
+        if (state.particles.length >= MAX_PARTICLES) state.particles.shift();
+        state.particles.push({
+          x, y, z,
+          vx: (Math.random() - 0.5) * 9,
+          vy: 3 + Math.random() * 6,
+          vz: (Math.random() - 0.5) * 9,
+          life: 0.45 + Math.random() * 0.3,
+          color: colorHex,
+        });
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('battalion-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._tid);
+      showToast._tid = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function spawnFloatingText(worldX, worldY, worldZ, text, color = '#fde047') {
+      const v = new THREE.Vector3(worldX, worldY, worldZ).project(camera);
+      const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      if (sx < 0 || sx > window.innerWidth || sy < 0 || sy > window.innerHeight) return;
+      const el = document.createElement('div');
+      el.className = 'floating-dmg';
+      el.style.left = sx + 'px';
+      el.style.top = sy + 'px';
+      el.style.color = color;
+      el.style.fontSize = text.length > 4 ? '15px' : '19px';
+      el.textContent = text;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 860);
+    }
+
+    function startStage(idx) {
+      sfx.unlock();
+      const stg = STAGES[idx] || STAGES[0];
+      state.stageIdx = idx;
+      state.running = true;
+      state.bossHp = stg.bossHp;
+      state.bossMaxHp = stg.bossHp;
+      state.bossFlash = 0;
+      state.ultCharge = 35; // 最初から少し溜まっていて楽しい！
+      state.moais = [];
+      state.enemies = [];
+      state.particles = [];
+      state.killedEnemies = 0;
+      state.totalSpawned = 0;
+      state.maxSwarm = 0;
+      state.fireTimer = 0;
+      state.enemySpawnTimer = 0.4;
+      state.cannonX = 0;
+      state.targetCannonX = 0;
+      state.startTime = performance.now();
+      state.clock = 0;
+
+      // リアル販売数の全モアイを部隊キューに展開！
+      const queue = [];
+      battalions.forEach((b) => {
+        for (let i = 0; i < b.count; i++) {
+          queue.push({ color: b.color, label: b.label, count: b.count });
+        }
+      });
+      state.ammoQueue = queue;
+      state.ammoIndex = 0;
+      state.lastBattalionLabel = '';
+
+      bossBodyMat.color.set(stg.bossColor);
+      buildStageGates();
+
+      document.getElementById('start-overlay').style.display = 'none';
+      document.getElementById('result-overlay').style.display = 'none';
+      document.getElementById('boss-bar-wrap').style.display = 'block';
+      document.getElementById('hud-bottom').style.display = 'flex';
+      document.getElementById('hud-boss-name').textContent = stg.name;
+      updateHUD();
+
+      showToast(`🚀 ${stg.name} へ 全${queue.length}体 モアイ出撃！！`);
+    }
+
+    function fireOneMoai(isKing = false) {
+      if (!isKing && state.ammoIndex >= state.ammoQueue.length) return;
+      if (state.moais.length >= MAX_FIELD_MOAIS) return;
+
+      let color = '#fde047';
+      if (!isKing) {
+        const unit = state.ammoQueue[state.ammoIndex++];
+        color = unit.color;
+        if (unit.label !== state.lastBattalionLabel) {
+          state.lastBattalionLabel = unit.label;
+          showToast(`📣 ${unit.label}（${unit.count}体）出撃開始！`);
+        }
+      }
+
+      const spread = isKing ? 0 : (Math.random() - 0.5) * 0.7;
+      state.moais.push({
+        x: state.cannonX + spread,
+        z: CANNON_Z - 2.3,
+        vx: (Math.random() - 0.5) * 0.6,
+        vz: isKing ? -16.5 : -13.5,
+        color,
+        isKing,
+        hp: isKing ? 28 : 1,
+        scale: isKing ? 2.8 : 1.0,
+        hitGates: new Set(),
+        hopPhase: Math.random() * Math.PI * 2,
+      });
+      state.totalSpawned++;
+      if (isKing) {
+        sfx.kingLaunch();
+        state.shakeTime = 0.25;
+        spawnFloatingText(state.cannonX, 3.0, CANNON_Z - 3, '👑 黄金キング出撃!!', '#fde047');
+      } else {
+        sfx.shoot();
+      }
+      // 砲身の反動
+      cannonBarrel.position.z = -0.65;
+    }
+
+    function launchKingUlt() {
+      if (!state.running || state.ultCharge < 100) return;
+      state.ultCharge = 0;
+      fireOneMoai(true);
+      // お供の親衛隊12体も同時発射！
+      for (let i = 0; i < 12; i++) {
+        if (state.moais.length < MAX_FIELD_MOAIS) {
+          state.moais.push({
+            x: Math.max(-LANE_HALF_W + 0.8, Math.min(LANE_HALF_W - 0.8, state.cannonX + (i - 5.5) * 0.45)),
+            z: CANNON_Z - 2.4 - Math.random() * 1.2,
+            vx: (Math.random() - 0.5) * 1.4,
+            vz: -15.0,
+            color: '#fde047',
+            isKing: false,
+            hp: 2,
+            scale: 1.2,
+            hitGates: new Set(),
+            hopPhase: Math.random() * Math.PI * 2,
+          });
+          state.totalSpawned++;
+        }
+      }
+      updateHUD();
+    }
+
+    function endGame(isWin) {
+      state.running = false;
+      const stg = STAGES[state.stageIdx];
+      const elapsedSec = ((performance.now() - state.startTime) / 1000).toFixed(1);
+      const remain = state.ammoQueue.length - state.ammoIndex;
+
+      const bestKey = 'moai_cannon_rush_best_stage';
+      const prevBest = parseInt(localStorage.getItem(bestKey) || '-1', 10);
+      if (isWin && state.stageIdx > prevBest) {
+        localStorage.setItem(bestKey, String(state.stageIdx));
+      }
+
+      if (isWin) sfx.victory();
+      else sfx.defeat();
+
+      document.getElementById('res-emoji').textContent = isWin ? '🏆🗿🎉' : '🥬😱';
+      document.getElementById('res-title').textContent = isWin ? `${stg.name} 撃破！！` : 'セロリ軍に突破された…！';
+      document.getElementById('res-desc').textContent = isWin
+        ? `キミが世に送り出したモアイ大軍団の勝利！！（残り兵力 ${remain}体）`
+        : '増殖ゲート（×2 / ×3）をうまく狙ってモアイ大津波を作ろう！';
+
+      document.getElementById('res-stats').innerHTML = `
+        <div>🎯 投入＆増殖した総モアイ数：<strong style="color:#38bdf8;">${state.totalSpawned.toLocaleString()}体</strong></div>
+        <div>🌊 同時最大モアイ軍団：<strong style="color:#34d399;">${state.maxSwarm.toLocaleString()}体</strong></div>
+        <div>💥 撃破したセロリ敵：<strong style="color:#fde047;">${state.killedEnemies.toLocaleString()}体</strong> / タイム <strong>${elapsedSec}秒</strong></div>
+      `;
+
+      const nextBtn = document.getElementById('btn-next-stage');
+      if (isWin && state.stageIdx < STAGES.length - 1) {
+        nextBtn.style.display = 'block';
+        nextBtn.textContent = `🚀 次: ${STAGES[state.stageIdx + 1].name} へ！`;
+        nextBtn.onclick = () => startStage(state.stageIdx + 1);
+      } else if (isWin) {
+        nextBtn.style.display = 'block';
+        nextBtn.textContent = '👑 全ステージ制覇！タイトルへ';
+        nextBtn.onclick = () => showStartOverlay();
+      } else {
+        nextBtn.style.display = 'block';
+        nextBtn.textContent = '🏠 ステージ選択に戻る';
+        nextBtn.onclick = () => showStartOverlay();
+      }
+
+      document.getElementById('result-overlay').style.display = 'flex';
+    }
+
+    function updateHUD() {
+      const remain = Math.max(0, state.ammoQueue.length - state.ammoIndex);
+      document.getElementById('hud-ammo').textContent = remain.toLocaleString();
+      document.getElementById('hud-field-info').textContent = `戦場: ${state.moais.length}体 / 撃破: ${state.killedEnemies}`;
+
+      const pct = Math.max(0, Math.min(100, (state.bossHp / Math.max(1, state.bossMaxHp)) * 100));
+      document.getElementById('hud-boss-fill').style.width = `${pct.toFixed(1)}%`;
+      document.getElementById('hud-boss-hp').textContent = `${Math.max(0, Math.ceil(state.bossHp))} / ${state.bossMaxHp}`;
+
+      const ultBtn = document.getElementById('btn-king-ult');
+      const ultPct = Math.min(100, Math.floor(state.ultCharge));
+      document.getElementById('ult-fill').style.width = `${ultPct}%`;
+      if (ultPct >= 100) {
+        ultBtn.disabled = false;
+        ultBtn.classList.add('ready');
+        document.getElementById('ult-label').textContent = '👑 黄金キング発射！';
+      } else {
+        ultBtn.disabled = true;
+        ultBtn.classList.remove('ready');
+        document.getElementById('ult-label').textContent = `👑 黄金キングモアイ (${ultPct}%)`;
+      }
+    }
+
+    function stepGame(dt) {
+      state.clock += dt;
+      const stg = STAGES[state.stageIdx];
+
+      // キャノン移動（滑らか追従）
+      state.cannonX += (state.targetCannonX - state.cannonX) * Math.min(1, dt * 16);
+      cannonGroup.position.x = state.cannonX;
+      cannonBarrel.position.z += (-1.1 - cannonBarrel.position.z) * Math.min(1, dt * 14);
+      cannonGlow.rotation.z += dt * 3;
+
+      // ゲート左右移動
+      activeGates.forEach((g) => {
+        g.x = g.baseX + Math.sin(state.clock * g.speed + g.phase) * g.amp;
+        g.x = Math.max(-LANE_HALF_W + g.width / 2, Math.min(LANE_HALF_W - g.width / 2, g.x));
+        g.mesh.position.x = g.x;
+      });
+
+      // 自動連射（クリック長押しで超連射！）
+      const fireInterval = state.boostFire ? 0.055 : 0.095;
+      state.fireTimer -= dt;
+      if (state.fireTimer <= 0 && state.ammoIndex < state.ammoQueue.length) {
+        state.fireTimer = fireInterval;
+        fireOneMoai(false);
+        if (state.boostFire) fireOneMoai(false);
+      }
+
+      // 敵セロリ兵団スポーン
+      state.enemySpawnTimer -= dt;
+      if (state.enemySpawnTimer <= 0 && state.enemies.length < MAX_ENEMIES) {
+        state.enemySpawnTimer = 1 / stg.enemyRate;
+        const burst = 1 + Math.floor(Math.random() * 3);
+        for (let b = 0; b < burst && state.enemies.length < MAX_ENEMIES; b++) {
+          const isBig = Math.random() < 0.14;
+          state.enemies.push({
+            x: (Math.random() - 0.5) * (LANE_HALF_W * 1.75),
+            z: BOSS_Z + 2.8 + Math.random() * 1.2,
+            vx: 0,
+            vz: stg.enemySpeed * (isBig ? 0.78 : (0.9 + Math.random() * 0.25)),
+            hp: isBig ? stg.enemyHp * 5 : stg.enemyHp,
+            maxHp: isBig ? stg.enemyHp * 5 : stg.enemyHp,
+            scale: isBig ? 1.85 : 1.0,
+            color: isBig ? '#f97316' : '#4ade80',
+          });
+        }
+      }
+
+      // モアイ軍団の移動・増殖ゲート判定・ボス激突
+      const newlyCloned = [];
+      for (let i = state.moais.length - 1; i >= 0; i--) {
+        const m = state.moais[i];
+        m.x += m.vx * dt;
+        m.z += m.vz * dt;
+        m.vx *= Math.pow(0.25, dt);
+
+        // レーン端で跳ね返る
+        if (m.x < -LANE_HALF_W + 0.5) { m.x = -LANE_HALF_W + 0.5; m.vx = Math.abs(m.vx) + 0.8; }
+        if (m.x > LANE_HALF_W - 0.5) { m.x = LANE_HALF_W - 0.5; m.vx = -Math.abs(m.vx) - 0.8; }
+
+        // ゲート通過チェック
+        for (let gi = 0; gi < activeGates.length; gi++) {
+          const gate = activeGates[gi];
+          if (m.hitGates.has(gate.id)) continue;
+          if (Math.abs(m.z - gate.z) < 0.85 && Math.abs(m.x - gate.x) < gate.width * 0.52) {
+            m.hitGates.add(gate.id);
+            if (gate.good) {
+              const extra = gate.type === 'mul' ? (gate.val - 1) : (m.isKing ? 1 : 2);
+              const cap = Math.min(extra, MAX_FIELD_MOAIS - state.moais.length - newlyCloned.length);
+              for (let c = 0; c < cap; c++) {
+                const cloneGates = new Set(m.hitGates);
+                newlyCloned.push({
+                  x: m.x + (Math.random() - 0.5) * 1.4,
+                  z: m.z + (Math.random() - 0.5) * 0.9,
+                  vx: (Math.random() - 0.5) * 5.2,
+                  vz: m.vz * (0.95 + Math.random() * 0.12),
+                  color: m.color,
+                  isKing: false,
+                  hp: 1,
+                  scale: 0.96,
+                  hitGates: cloneGates,
+                  hopPhase: Math.random() * Math.PI * 2,
+                });
+                state.totalSpawned++;
+              }
+              state.ultCharge = Math.min(100, state.ultCharge + 0.6);
+              if (Math.random() < 0.25) sfx.multiply();
+            } else if (!m.isKing && Math.random() < 0.5) {
+              // 悪いゲート（÷2）で半減
+              spawnParticles(m.x, 0.8, m.z, '#fb7185', 3);
+              state.moais.splice(i, 1);
+              if (Math.random() < 0.3) sfx.badGate();
+              break;
+            }
+          }
+        }
+        if (!state.moais[i]) continue;
+
+        // ボス要塞へ体当たり！
+        if (m.z <= BOSS_Z + 2.6) {
+          const dmg = m.isKing ? 38 : m.hp;
+          state.bossHp -= dmg;
+          state.bossFlash = 0.12;
+          state.ultCharge = Math.min(100, state.ultCharge + (m.isKing ? 0 : 0.9));
+          spawnParticles(m.x, 1.8, BOSS_Z + 2.2, m.color, m.isKing ? 16 : 4);
+          sfx.hit();
+          if (m.isKing) {
+            state.shakeTime = 0.25;
+            spawnFloatingText(m.x, 4.2, BOSS_Z + 2.2, `-${dmg} 💥`, '#fde047');
+          } else if (Math.random() < 0.18) {
+            spawnFloatingText(m.x, 3.0, BOSS_Z + 2.2, `-${dmg}`, '#38bdf8');
+          }
+          state.moais.splice(i, 1);
+          if (state.bossHp <= 0) {
+            state.bossHp = 0;
+            spawnParticles(0, 3.5, BOSS_Z, '#fde047', 45);
+            endGame(true);
+            return;
+          }
+        }
+      }
+
+      if (newlyCloned.length > 0) {
+        state.moais.push(...newlyCloned);
+      }
+      if (state.moais.length > state.maxSwarm) {
+        state.maxSwarm = state.moais.length;
+      }
+
+      // 敵セロリ移動＆モアイとの激突判定
+      for (let ei = state.enemies.length - 1; ei >= 0; ei--) {
+        const e = state.enemies[ei];
+        e.z += e.vz * dt;
+
+        // 防衛ライン突破で敗北！
+        if (e.z >= CANNON_Z - 1.4) {
+          endGame(false);
+          return;
+        }
+
+        // 近傍モアイとの衝突
+        const hitR = 0.85 * e.scale;
+        for (let mi = state.moais.length - 1; mi >= 0; mi--) {
+          const m = state.moais[mi];
+          const dx = m.x - e.x;
+          const dz = m.z - e.z;
+          const r = hitR + (m.isKing ? 1.5 : 0.55);
+          if (dx * dx + dz * dz < r * r) {
+            const deal = Math.min(m.hp, e.hp);
+            e.hp -= deal;
+            m.hp -= deal;
+            state.ultCharge = Math.min(100, state.ultCharge + 1.1);
+            sfx.hit();
+
+            if (m.hp <= 0) {
+              spawnParticles(m.x, 0.7, m.z, m.color, 3);
+              state.moais.splice(mi, 1);
+            }
+            if (e.hp <= 0) {
+              state.killedEnemies++;
+              spawnParticles(e.x, 0.9, e.z, '#4ade80', e.scale > 1.3 ? 12 : 5);
+              state.enemies.splice(ei, 1);
+              break;
+            }
+          }
+        }
+      }
+
+      // 弾切れ＆戦場全滅チェック
+      if (state.ammoIndex >= state.ammoQueue.length && state.moais.length === 0 && state.bossHp > 0) {
+        endGame(false);
+        return;
+      }
+
+      // パーティクル更新
+      for (let pi = state.particles.length - 1; pi >= 0; pi--) {
+        const p = state.particles[pi];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        p.vy -= 18 * dt;
+        p.life -= dt;
+        if (p.life <= 0 || p.y < -1) state.particles.splice(pi, 1);
+      }
+
+      // ボスのダメージ演出＆ゆらゆら
+      bossGroup.position.y = Math.sin(state.clock * 3.5) * 0.18;
+      if (state.bossFlash > 0) {
+        state.bossFlash -= dt;
+        bossBodyMat.emissive.setHex(0xffffff);
+        bossBodyMat.emissiveIntensity = 0.55;
+      } else {
+        bossBodyMat.emissive.setHex(0x000000);
+        bossBodyMat.emissiveIntensity = 0;
+      }
+
+      // カメラシェイク
+      if (state.shakeTime > 0) {
+        state.shakeTime -= dt;
+        camera.position.x = (Math.random() - 0.5) * 0.7;
+        camera.position.y = 17.5 + (Math.random() - 0.5) * 0.5;
+      } else {
+        camera.position.x += (0 - camera.position.x) * Math.min(1, dt * 10);
+        camera.position.y += (17.5 - camera.position.y) * Math.min(1, dt * 10);
+      }
+
+      updateHUD();
+    }
+
+    function syncMeshes() {
+      // モアイ描画
+      if (moaiInstanced) {
+        const n = state.moais.length;
+        moaiInstanced.count = n;
+        for (let i = 0; i < n; i++) {
+          const m = state.moais[i];
+          const hop = Math.abs(Math.sin(state.clock * 11 + m.hopPhase)) * (m.isKing ? 0.55 : 0.28);
+          dummy.position.set(m.x, hop, m.z);
+          dummy.rotation.set(0.12, Math.PI, Math.sin(state.clock * 11 + m.hopPhase) * 0.14);
+          dummy.scale.setScalar(m.scale);
+          dummy.updateMatrix();
+          moaiInstanced.setMatrixAt(i, dummy.matrix);
+          tmpColor.set(m.color);
+          moaiInstanced.setColorAt(i, tmpColor);
+        }
+        moaiInstanced.instanceMatrix.needsUpdate = true;
+        if (moaiInstanced.instanceColor) moaiInstanced.instanceColor.needsUpdate = true;
+      }
+
+      // 敵セロリ描画
+      const en = state.enemies.length;
+      enemyInstanced.count = en;
+      for (let i = 0; i < en; i++) {
+        const e = state.enemies[i];
+        const waddle = Math.sin(state.clock * 9 + i) * 0.18;
+        dummy.position.set(e.x, Math.abs(waddle) * 0.35, e.z);
+        dummy.rotation.set(0, 0, waddle);
+        dummy.scale.setScalar(e.scale);
+        dummy.updateMatrix();
+        enemyInstanced.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(e.color);
+        enemyInstanced.setColorAt(i, tmpColor);
+      }
+      enemyInstanced.instanceMatrix.needsUpdate = true;
+      if (enemyInstanced.instanceColor) enemyInstanced.instanceColor.needsUpdate = true;
+
+      // パーティクル描画
+      const pn = state.particles.length;
+      partInstanced.count = pn;
+      for (let i = 0; i < pn; i++) {
+        const p = state.particles[i];
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(p.life * 8, p.life * 6, 0);
+        dummy.scale.setScalar(Math.max(0.1, p.life * 1.5));
+        dummy.updateMatrix();
+        partInstanced.setMatrixAt(i, dummy.matrix);
+        tmpColor.set(p.color);
+        partInstanced.setColorAt(i, tmpColor);
+      }
+      partInstanced.instanceMatrix.needsUpdate = true;
+      if (partInstanced.instanceColor) partInstanced.instanceColor.needsUpdate = true;
+    }
+
+    // メインアニメーションループ
+    let prevT = performance.now() / 1000;
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now() / 1000;
+      const dt = Math.min(0.05, Math.max(0.001, now - prevT));
+      prevT = now;
+
+      if (state.running) {
+        stepGame(dt);
+      } else {
+        // タイトル画面の背景でボスの動きだけ演出
+        bossGroup.position.y = Math.sin(now * 2.5) * 0.25;
+      }
+      syncMeshes();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // =====================================================================
+    // 🖱️ 入力ハンドラ（マウス・タッチ・キーボード対応）
+    // =====================================================================
+    function setAimFromClientX(clientX) {
+      const norm = (clientX / Math.max(1, window.innerWidth)) * 2 - 1; // -1..1
+      state.targetCannonX = Math.max(-LANE_HALF_W + 0.9, Math.min(LANE_HALF_W - 0.9, norm * (LANE_HALF_W + 1.2)));
+    }
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (state.running) setAimFromClientX(e.clientX);
+    });
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      sfx.unlock();
+      if (state.running) {
+        state.boostFire = true;
+        setAimFromClientX(e.clientX);
+      }
+    });
+    window.addEventListener('pointerup', () => { state.boostFire = false; });
+
+    window.addEventListener('keydown', (e) => {
+      if (!state.running) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a') state.targetCannonX = Math.max(-LANE_HALF_W + 0.9, state.targetCannonX - 1.5);
+      if (e.key === 'ArrowRight' || e.key === 'd') state.targetCannonX = Math.min(LANE_HALF_W - 0.9, state.targetCannonX + 1.5);
+      if (e.code === 'Space') { e.preventDefault(); launchKingUlt(); }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =====================================================================
+    // 🧩 UI イベント＆初期化
+    // =====================================================================
+    function showStartOverlay() {
+      state.running = false;
+      document.getElementById('result-overlay').style.display = 'none';
+      document.getElementById('boss-bar-wrap').style.display = 'none';
+      document.getElementById('hud-bottom').style.display = 'none';
+      document.getElementById('start-overlay').style.display = 'flex';
+      renderStagePills();
+    }
+
+    function renderStagePills() {
+      const best = parseInt(localStorage.getItem('moai_cannon_rush_best_stage') || '-1', 10);
+      const row = document.getElementById('stage-select-row');
+      row.innerHTML = STAGES.map((s, idx) => `
+        <button type="button" class="stage-pill ${idx === selectedStageIdx ? 'active' : ''}" data-stg="${idx}">
+          ${idx <= best ? '👑 ' : ''}${s.badge}
+        </button>
+      `).join('');
+      row.querySelectorAll('[data-stg]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedStageIdx = parseInt(btn.getAttribute('data-stg'), 10);
+          renderStagePills();
+        });
+      });
+      const hsEl = document.getElementById('start-highscore');
+      hsEl.textContent = best >= 0 ? `🏆 最高到達クリア：${STAGES[best].name}` : '💡 ヒント：長押しクリックで超連射！ Spaceキーで黄金キング発射！';
+    }
+
+    document.getElementById('btn-start-game').addEventListener('click', () => startStage(selectedStageIdx));
+    document.getElementById('btn-retry-stage').addEventListener('click', () => startStage(state.stageIdx));
+    document.getElementById('btn-king-ult').addEventListener('click', () => launchKingUlt());
+    document.getElementById('btn-sound').addEventListener('click', (e) => {
+      sfx.enabled = !sfx.enabled;
+      e.currentTarget.textContent = sfx.enabled ? '🔊 音ON' : '🔇 音OFF';
+    });
+
+    renderStagePills();
+
+    // データと3Dモデルを並列ロードして準備完了！
+    Promise.all([loadRealSalesArmy(), loadMoaiModel()])
+      .then(() => {
+        const btn = document.getElementById('btn-start-game');
+        btn.disabled = false;
+        btn.textContent = `🚀 全${totalRealSales.toLocaleString()}体のモアイ軍団で出撃する！`;
+      })
+      .catch((err) => {
+        console.error(err);
+        document.getElementById('btn-start-game').textContent = '⚠️ 読み込みエラー: リロードしてください';
+      });
+  </script>
+</body>
+</html>
