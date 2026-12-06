@@ -654,6 +654,99 @@ window.resolveFallbackImage = function(id) {
   return fallbacks[id] || (typeof window !== 'undefined' && window.NO_IMAGE_PLACEHOLDER) || 'images/kurima/osuwari_moai_pen.jpg';
 };
 
+// ====================================================================
+// ☁️ クラウド即時画像ストア (cloudimg://<docId>) 共通解決レイヤー
+//    Firestore 1MB制限を回避するため、手動アップロード画像は個別の
+//    settings/work_img_* ドキュメントへ保存し、works_master / custom_products
+//    には短い参照トークン (cloudimg://work_img_...) のみを保持する。
+// ====================================================================
+window.MOAI_CLOUD_IMAGE_MAP = window.MOAI_CLOUD_IMAGE_MAP || {};
+window.MOAI_CLOUD_IMAGE_META = window.MOAI_CLOUD_IMAGE_META || {};
+window.MOAI_TEMP_FILE_LABELS = window.MOAI_TEMP_FILE_LABELS || new Map();
+window.CLOUD_IMAGE_LOADING_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300"><rect width="300" height="300" fill="#141824"/><text x="150" y="148" fill="#00d2ff" font-family="sans-serif" font-size="14" text-anchor="middle">☁️ 画像読み込み中...</text></svg>'
+);
+
+window.isCloudImageRef = function(url) {
+  return typeof url === 'string' && url.startsWith('cloudimg://');
+};
+
+window.getCloudImageDocId = function(url) {
+  return window.isCloudImageRef(url) ? url.slice('cloudimg://'.length).trim() : '';
+};
+
+window.resolveImageSrc = function(url) {
+  if (!url || typeof url !== 'string') return url;
+  if (url.startsWith('cloudimg://')) {
+    const docId = url.slice('cloudimg://'.length).trim();
+    if (window.MOAI_CLOUD_IMAGE_MAP && window.MOAI_CLOUD_IMAGE_MAP[docId]) {
+      return window.MOAI_CLOUD_IMAGE_MAP[docId];
+    }
+    return window.CLOUD_IMAGE_LOADING_SVG;
+  }
+  return url;
+};
+
+window.getImageDisplayLabel = function(url) {
+  if (!url || typeof url !== 'string') return '未選択';
+  if (url.startsWith('cloudimg://')) {
+    const docId = url.slice('cloudimg://'.length).trim();
+    const meta = window.MOAI_CLOUD_IMAGE_META && window.MOAI_CLOUD_IMAGE_META[docId];
+    if (meta && meta.name) return '☁️ ' + meta.name;
+    return '☁️ クラウド画像 (' + docId.slice(-8) + ')';
+  }
+  if (url.startsWith('data:')) {
+    const meta = window.MOAI_TEMP_FILE_LABELS && window.MOAI_TEMP_FILE_LABELS.get(url);
+    return meta ? ('✨ ' + meta) : '✨ 新規アップロード画像';
+  }
+  return url.split('/').pop();
+};
+
+window.collectCloudImageDocIds = function(worksMaster, customProducts) {
+  const ids = new Set();
+  const scanVal = (val) => {
+    if (!val) return;
+    if (typeof val === 'string') {
+      if (val.startsWith('cloudimg://')) {
+        const docId = val.slice('cloudimg://'.length).trim();
+        if (docId) ids.add(docId);
+      }
+    } else if (Array.isArray(val)) {
+      val.forEach(scanVal);
+    }
+  };
+  const scanMap = (m) => {
+    if (!m || typeof m !== 'object') return;
+    Object.values(m).forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      scanVal(item.image);
+      scanVal(item.images);
+      scanVal(item.catalogGroupImage);
+      scanVal(item.catalogGroupImages);
+      scanVal(item.uploadedImages);
+      if (Array.isArray(item.imageBackups)) {
+        item.imageBackups.forEach(b => {
+          if (b && typeof b === 'object') {
+            scanVal(b.image);
+            scanVal(b.images);
+          }
+        });
+      }
+      if (Array.isArray(item.variants)) {
+        item.variants.forEach(v => {
+          if (v && typeof v === 'object') {
+            scanVal(v.image);
+            scanVal(v.images);
+          }
+        });
+      }
+    });
+  };
+  scanMap(worksMaster);
+  scanMap(customProducts);
+  return Array.from(ids);
+};
+
 // Firestoreのcustom_productsをマージして全作品マスターリストを返すヘルパー
 window.getFullMasterProducts = function(customProductsData) {
   // MASTER_PRODUCTSのコピーを作成し、先にIDを確定させる
@@ -750,6 +843,16 @@ window.getFullMasterProducts = function(customProductsData) {
     }
     if (wData?.optimizedCover) {
       item.optimizedCover = wData.optimizedCover;
+    }
+    // 元の参照トークン (cloudimg:// 等) を保持しつつ、表示用URLを解決
+    item.rawImage = item.image;
+    item.rawImages = Array.isArray(item.images) ? [...item.images] : [];
+    if (item.image) item.image = window.resolveImageSrc(item.image);
+    if (Array.isArray(item.images)) {
+      item.images = item.images.map(u => window.resolveImageSrc(u)).filter(Boolean);
+    }
+    if (item.optimizedCover) {
+      item.optimizedCover = window.resolveImageSrc(item.optimizedCover);
     }
   });
 
@@ -987,6 +1090,25 @@ window.expandProductsForCatalog = function(baseProducts, worksMasterData, hidden
     }
   });
 
+  const resolveUrl = (u) => (typeof window !== 'undefined' && typeof window.resolveImageSrc === 'function') ? window.resolveImageSrc(u) : u;
+  expanded.forEach(card => {
+    if (card.image) card.image = resolveUrl(card.image);
+    if (card.catalogGroupImage) card.catalogGroupImage = resolveUrl(card.catalogGroupImage);
+    if (Array.isArray(card.images)) {
+      card.images = card.images.map(resolveUrl).filter(Boolean);
+    }
+    if (Array.isArray(card.catalogVariants)) {
+      card.catalogVariants = card.catalogVariants.map(v => {
+        if (!v || typeof v !== 'object') return v;
+        return {
+          ...v,
+          image: v.image ? resolveUrl(v.image) : v.image,
+          images: Array.isArray(v.images) ? v.images.map(resolveUrl).filter(Boolean) : v.images
+        };
+      });
+    }
+  });
+
   return expanded;
 };
 
@@ -1017,19 +1139,31 @@ window.WORK_FOLDER_ASSETS = {
       "images/kurima/dot_osuwari_keyholder/studio/Moataro (1).jpg",
       "images/kurima/dot_osuwari_keyholder/studio/バッグに揺れるモノクロチャーム集.png",
       "images/kurima/dot_osuwari_keyholder/studio/日常に寄り添うモアイチャーム.png",
-      "images/kurima/dot_osuwari_keyholder/studio/日常に寄り添うモアイチャーム1.png"
+      "images/kurima/dot_osuwari_keyholder/studio/日常に寄り添うモアイチャーム1.png",
+      "images/kurima/dot_osuwari_keyholder/cover.jpg"
     ]
   },
   "doyagao_moai": {
     "raw": [],
     "studio": [
-      "images/kurima/doyagao_moai/studio/momohiki_doyagao.jpg"
+      "images/kurima/doyagao_moai/studio/momohiki_doyagao.jpg",
+      "images/kurima/doyagao_moai/IMG_1075_studio.png",
+      "images/kurima/doyagao_moai/IMG_1076_studio.png",
+      "images/kurima/doyagao_moai/IMG_1078_studio.png",
+      "images/kurima/doyagao_moai/IMG_1079_studio.png",
+      "images/kurima/doyagao_moai/IMG_1080_studio.png",
+      "images/kurima/doyagao_moai/IMG_1081_studio.png"
     ]
   },
   "glasses_stand": {
-    "raw": [],
+    "raw": [
+      "images/kurima/glasses_stand/raw/making/glasses_stand_MAKING_20261103_132352_001.mp4",
+      "images/kurima/glasses_stand/raw/making/glasses_stand_MAKING_20261103_132401_002.mp4"
+    ],
     "studio": [
-      "images/kurima/glasses_stand/studio/Moataro.jpg"
+      "images/kurima/glasses_stand/studio/Moataro.jpg",
+      "images/kurima/glasses_stand/cover.jpg",
+      "images/kurima/glasses_stand/movie.mp4"
     ]
   },
   "hadagi_osuwari_moai_pen": {
@@ -1038,6 +1172,48 @@ window.WORK_FOLDER_ASSETS = {
       "images/kurima/hadagi_osuwari_moai_pen/studio/hadagi_trio_desk.jpg",
       "images/kurima/hadagi_osuwari_moai_pen/studio/tanktop_cover.jpg",
       "images/kurima/hadagi_osuwari_moai_pen/studio/tanktop_pair_pen.jpg"
+    ]
+  },
+  "headphone_moai_vase": {
+    "raw": [],
+    "studio": [
+      "images/kurima/headphone_moai_vase/cover.jpg"
+    ]
+  },
+  "kangaeru_moai": {
+    "raw": [],
+    "studio": [
+      "images/kurima/kangaeru_moai/kangaeru_01.jpg"
+    ]
+  },
+  "keychain": {
+    "raw": [],
+    "studio": [
+      "images/kurima/keychain/detail_01.jpg",
+      "images/kurima/keychain/detail_02.jpg",
+      "images/kurima/keychain/detail_03.png",
+      "images/kurima/keychain/detail_04.png",
+      "images/kurima/keychain/detail_05.png",
+      "images/kurima/keychain/detail_06.png",
+      "images/kurima/keychain/detail_07.png",
+      "images/kurima/keychain/movie.mp4"
+    ]
+  },
+  "machoi_moai_lure_stand": {
+    "raw": [],
+    "studio": [
+      "images/kurima/machoi_moai_lure_stand/IMG_08245558_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_08248_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0841_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0843_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0844_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0845_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0846_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0851_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0852_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0853_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0858_studio.png",
+      "images/kurima/machoi_moai_lure_stand/IMG_0861_studio.png"
     ]
   },
   "macho_moai_keyholder": {
@@ -1052,39 +1228,83 @@ window.WORK_FOLDER_ASSETS = {
       "images/kurima/macho_moai_keyholder/raw/macho_moai_keyholder_RAW_20261101_163056_008.jpg",
       "images/kurima/macho_moai_keyholder/raw/macho_moai_keyholder_RAW_20261101_163059_009.jpg",
       "images/kurima/macho_moai_keyholder/raw/macho_moai_keyholder_RAW_20261101_205737_010.jpg",
-      "images/kurima/macho_moai_keyholder/raw/macho_moai_keyholder_RAW_20261101_205745_011.jpg"
+      "images/kurima/macho_moai_keyholder/raw/macho_moai_keyholder_RAW_20261101_205745_011.jpg",
+      "images/kurima/macho_moai_keyholder/raw/making/macho_moai_keyholder_MAKING_20261101_212540_001.jpg"
     ],
     "studio": [
       "images/kurima/macho_moai_keyholder/studio/15704196-82ad-4bb5-ad26-3b43dda68172.png",
       "images/kurima/macho_moai_keyholder/studio/4d924d16-4899-44d9-857b-d36e813cef4d.png",
-      "images/kurima/macho_moai_keyholder/studio/まっちょモアイキーホルダー_master.png"
+      "images/kurima/macho_moai_keyholder/studio/まっちょモアイキーホルダー_master.png",
+      "images/kurima/macho_moai_keyholder/macho_moai_keyholder.jpg"
     ]
   },
   "macho_moai_pen": {
     "raw": [],
     "studio": [
-      "images/kurima/macho_moai_pen/studio/まっちょモアイペン立て_master.png"
+      "images/kurima/macho_moai_pen/studio/まっちょモアイペン立て_master.png",
+      "images/kurima/macho_moai_pen/detail_01.png",
+      "images/kurima/macho_moai_pen/detail_02.png",
+      "images/kurima/macho_moai_pen/detail_03.png",
+      "images/kurima/macho_moai_pen/detail_04.png"
     ]
   },
   "mark2_blight": {
+    "raw": [
+      "images/kurima/mark2_blight/raw/making/mark2_blight_MAKING_20261111_195205_001.mp4",
+      "images/kurima/mark2_blight/raw/making/mark2_blight_MAKING_20261111_202353_002.mp4",
+      "images/kurima/mark2_blight/raw/making/mark2_blight_MAKING_20261111_202423_003.mp4",
+      "images/kurima/mark2_blight/raw/making/mark2_blight_MAKING_20261111_202508_004.mp4",
+      "images/kurima/mark2_blight/raw/making/mark2_blight_MAKING_20261111_202526_005.mp4",
+      "images/kurima/mark2_blight/raw/making/mark2_blight_MAKING_20261111_202541_006.mp4"
+    ],
+    "studio": [
+      "images/kurima/mark2_blight/studio/Moataro.jpg",
+      "images/kurima/mark2_blight/mark2_blight.jpg"
+    ]
+  },
+  "mini_osuwari_keychain": {
     "raw": [],
     "studio": [
-      "images/kurima/mark2_blight/studio/Moataro.jpg"
+      "images/kurima/mini_osuwari_keychain/1_studio.png",
+      "images/kurima/mini_osuwari_keychain/2_studio.png",
+      "images/kurima/mini_osuwari_keychain/3_studio.png",
+      "images/kurima/mini_osuwari_keychain/4_studio.png",
+      "images/kurima/mini_osuwari_keychain/5_studio.png",
+      "images/kurima/mini_osuwari_keychain/IMG_9406_studio.png",
+      "images/kurima/mini_osuwari_keychain/IMG_9407_studio.png",
+      "images/kurima/mini_osuwari_keychain/IMG_9411_studio.png"
+    ]
+  },
+  "moairobo_friendship_set": {
+    "raw": [],
+    "studio": [
+      "images/kurima/moairobo_friendship_set/IMG_1089_studio.png",
+      "images/kurima/moairobo_friendship_set/IMG_1092_studio.png",
+      "images/kurima/moairobo_friendship_set/IMG_1094_studio.png",
+      "images/kurima/moairobo_friendship_set/IMG_1096_studio.png",
+      "images/kurima/moairobo_friendship_set/IMG_1097_studio.png",
+      "images/kurima/moairobo_friendship_set/IMG_1098_studio.png",
+      "images/kurima/moairobo_friendship_set/IMG_1099_studio.png"
     ]
   },
   "moai_dance_test": {
     "raw": [
+      "images/kurima/moai_dance_test/raw/making/moai_dance_test_MAKING_20261107_220631_001.jpg",
       "images/kurima/moai_dance_test/raw/moai_dance_test_RAW_20261108_183729_001.mp4",
       "images/kurima/moai_dance_test/raw/moai_dance_test_RAW_20261108_183742_002.jpg",
       "images/kurima/moai_dance_test/raw/moai_dance_test_RAW_20261108_183749_003.jpg",
       "images/kurima/moai_dance_test/raw/moai_dance_test_RAW_20261108_183752_004.jpg"
     ],
-    "studio": []
+    "studio": [
+      "images/kurima/moai_dance_test/moai_dance_test.jpg"
+    ]
   },
   "moai_giveup": {
     "raw": [],
     "studio": [
-      "images/kurima/moai_giveup/studio/ChatGPT 画像 2026年11月7日 21_21_15.png"
+      "images/kurima/moai_giveup/studio/ChatGPT 画像 2026年11月7日 21_21_15.png",
+      "images/kurima/moai_giveup/moai_giveup_sub_0.jpg",
+      "images/kurima/moai_giveup/moai_giveup.jpg"
     ]
   },
   "moai_highleg": {
@@ -1107,8 +1327,18 @@ window.WORK_FOLDER_ASSETS = {
       "images/kurima/moai_highleg/studio/ハイレグモアイ_master.png"
     ]
   },
+  "moai_incense": {
+    "raw": [],
+    "studio": [
+      "images/kurima/moai_incense/detail_01.jpg",
+      "images/kurima/moai_incense/detail_02.jpg"
+    ]
+  },
   "moai_loscut": {
     "raw": [
+      "images/kurima/moai_loscut/raw/making/moai_loscut_MAKING_20261106_205042_001.jpg",
+      "images/kurima/moai_loscut/raw/making/moai_loscut_MAKING_20261106_205046_002.jpg",
+      "images/kurima/moai_loscut/raw/making/moai_loscut_MAKING_20261106_205056_003.jpg",
       "images/kurima/moai_loscut/raw/moai_loscut_RAW_20261107_083031_001.jpg",
       "images/kurima/moai_loscut/raw/moai_loscut_RAW_20261107_083039_002.jpg",
       "images/kurima/moai_loscut/raw/moai_loscut_RAW_20261107_083047_003.jpg",
@@ -1149,17 +1379,101 @@ window.WORK_FOLDER_ASSETS = {
       "images/kurima/moai_loscut/studio/ChatGPT 画像 2026年11月5日 20_35_14-9.png",
       "images/kurima/moai_loscut/studio/ChatGPT 画像 2026年11月5日 20_35_18-10.png",
       "images/kurima/moai_loscut/studio/含み損モアイ_master.png",
-      "images/kurima/moai_loscut/studio/含み損モアイ_master2.png"
+      "images/kurima/moai_loscut/studio/含み損モアイ_master2.png",
+      "images/kurima/moai_loscut/moai_loscut_sub_0.jpg"
     ]
   },
   "moai_Noliferobot": {
+    "raw": [
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261108_201451_001.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261108_201500_002.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_203140_003.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_203143_004.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210559_005.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210607_006.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210703_007.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210733_001.mp4",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210846_002.mp4",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210923_008.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210931_009.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210941_010.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210945_011.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210950_012.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_210954_013.jpg",
+      "images/kurima/moai_Noliferobot/raw/making/moai_Noliferobot_MAKING_20261109_211018_014.jpg"
+    ],
+    "studio": [
+      "images/kurima/moai_Noliferobot/studio/人生ままならぬロボット_「前のめり」_master.png",
+      "images/kurima/moai_Noliferobot/moai_Noliferobot.jpg"
+    ]
+  },
+  "moai_robo_mk2": {
     "raw": [],
     "studio": [
-      "images/kurima/moai_Noliferobot/studio/人生ままならぬロボット_「前のめり」_master.png"
+      "images/kurima/moai_robo_mk2/action_01.png",
+      "images/kurima/moai_robo_mk2/action_02.png",
+      "images/kurima/moai_robo_mk2/action_03.png",
+      "images/kurima/moai_robo_mk2/duo_01.png",
+      "images/kurima/moai_robo_mk2/duo_02.png",
+      "images/kurima/moai_robo_mk2/hand_01.png",
+      "images/kurima/moai_robo_mk2/hand_02.png",
+      "images/kurima/moai_robo_mk2/hat_01.png",
+      "images/kurima/moai_robo_mk2/hat_02.png",
+      "images/kurima/moai_robo_mk2/hat_03.png",
+      "images/kurima/moai_robo_mk2/hat_04.png",
+      "images/kurima/moai_robo_mk2/laying_01.png",
+      "images/kurima/moai_robo_mk2/moai_robo_mk2_23.png",
+      "images/kurima/moai_robo_mk2/moai_robo_mk2_24.png",
+      "images/kurima/moai_robo_mk2/moai_robo_mk2_25.png",
+      "images/kurima/moai_robo_mk2/moai_robo_mk2_26.png",
+      "images/kurima/moai_robo_mk2/moai_robo_mk2_27.png",
+      "images/kurima/moai_robo_mk2/moai_robo_mk2_28.png",
+      "images/kurima/moai_robo_mk2/moai_robo_mk2_29.png",
+      "images/kurima/moai_robo_mk2/movie.mp4",
+      "images/kurima/moai_robo_mk2/parts_01.png",
+      "images/kurima/moai_robo_mk2/parts_02.png",
+      "images/kurima/moai_robo_mk2/parts_03.png",
+      "images/kurima/moai_robo_mk2/parts_04.png",
+      "images/kurima/moai_robo_mk2/stand_01.png",
+      "images/kurima/moai_robo_mk2/stand_02.png",
+      "images/kurima/moai_robo_mk2/stand_03.png",
+      "images/kurima/moai_robo_mk2/stand_04.png"
+    ]
+  },
+  "moai_robo_mk2_blue": {
+    "raw": [],
+    "studio": [
+      "images/kurima/moai_robo_mk2_blue/cover.png"
+    ]
+  },
+  "moai_robo_mk2_gold": {
+    "raw": [],
+    "studio": [
+      "images/kurima/moai_robo_mk2_gold/moai_custom_parts.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_01.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_02.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_03.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_04.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_05.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_06.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_07.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_08.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_09.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_10.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_mk2_gold_11.png",
+      "images/kurima/moai_robo_mk2_gold/moai_robo_stand.png"
     ]
   },
   "moai_robo_mk2_gray": {
-    "raw": [],
+    "raw": [
+      "images/kurima/moai_robo_mk2_gray/raw/making/moai_robo_mk2_gray_MAKING_20261107_080105_001.mp4",
+      "images/kurima/moai_robo_mk2_gray/raw/making/moai_robo_mk2_gray_MAKING_20261107_080123_002.mp4",
+      "images/kurima/moai_robo_mk2_gray/raw/making/moai_robo_mk2_gray_MAKING_20261107_080132_003.mp4",
+      "images/kurima/moai_robo_mk2_gray/raw/making/moai_robo_mk2_gray_MAKING_20261107_080138_004.mp4",
+      "images/kurima/moai_robo_mk2_gray/raw/making/moai_robo_mk2_gray_MAKING_20261107_080144_001.jpg",
+      "images/kurima/moai_robo_mk2_gray/raw/making/moai_robo_mk2_gray_MAKING_20261107_080149_002.jpg",
+      "images/kurima/moai_robo_mk2_gray/raw/making/moai_robo_mk2_gray_MAKING_20261107_084110_005.mp4"
+    ],
     "studio": [
       "images/kurima/moai_robo_mk2_gray/studio/action_01.png",
       "images/kurima/moai_robo_mk2_gray/studio/action_02.png",
@@ -1188,27 +1502,233 @@ window.WORK_FOLDER_ASSETS = {
       "images/kurima/moai_robo_mk2_gray/studio/stand_01.png",
       "images/kurima/moai_robo_mk2_gray/studio/stand_02.png",
       "images/kurima/moai_robo_mk2_gray/studio/stand_03.png",
-      "images/kurima/moai_robo_mk2_gray/studio/stand_04.png"
+      "images/kurima/moai_robo_mk2_gray/studio/stand_04.png",
+      "images/kurima/moai_robo_mk2_gray/cover.jpg"
+    ]
+  },
+  "moai_robo_mk2_pink": {
+    "raw": [],
+    "studio": [
+      "images/kurima/moai_robo_mk2_pink/cover.png"
+    ]
+  },
+  "moai_robo_mk2_trio": {
+    "raw": [],
+    "studio": [
+      "images/kurima/moai_robo_mk2_trio/cover.jpg"
+    ]
+  },
+  "moai_robo_stand": {
+    "raw": [],
+    "studio": [
+      "images/kurima/moai_robo_stand/IMG_9547_studio.png",
+      "images/kurima/moai_robo_stand/IMG_9553_studio.png",
+      "images/kurima/moai_robo_stand/IMG_9556_studio.png",
+      "images/kurima/moai_robo_stand/IMG_9560_studio.png",
+      "images/kurima/moai_robo_stand/IMG_9561_studio.png",
+      "images/kurima/moai_robo_stand/IMG_9562_studio.png",
+      "images/kurima/moai_robo_stand/IMG_9564_studio.png",
+      "images/kurima/moai_robo_stand/moai_robo_mk2_gold_01.png",
+      "images/kurima/moai_robo_stand/moai_robo_mk2_gold_03.png",
+      "images/kurima/moai_robo_stand/moai_robo_mk2_gold_09.png",
+      "images/kurima/moai_robo_stand/movie.mp4",
+      "images/kurima/moai_robo_stand/stand_01.jpg"
+    ]
+  },
+  "moai_robo_strawmilk": {
+    "raw": [
+      "images/kurima/moai_robo_strawmilk/raw/making/moai_robo_strawmilk_MAKING_20261102_172557_001.jpg"
+    ],
+    "studio": [
+      "images/kurima/moai_robo_strawmilk/movie.mp4",
+      "images/kurima/moai_robo_strawmilk/strawmilk_01.png",
+      "images/kurima/moai_robo_strawmilk/strawmilk_02.png",
+      "images/kurima/moai_robo_strawmilk/strawmilk_03.png"
+    ]
+  },
+  "moai_robo_yogurt_lover": {
+    "raw": [],
+    "studio": [
+      "images/kurima/moai_robo_yogurt_lover/moai_robo_yogurt_lover_11.png",
+      "images/kurima/moai_robo_yogurt_lover/moai_robo_yogurt_lover_12.png",
+      "images/kurima/moai_robo_yogurt_lover/movie.mp4",
+      "images/kurima/moai_robo_yogurt_lover/yogurt_01.png",
+      "images/kurima/moai_robo_yogurt_lover/yogurt_02.png",
+      "images/kurima/moai_robo_yogurt_lover/yogurt_03.png",
+      "images/kurima/moai_robo_yogurt_lover/yogurt_04.jpg",
+      "images/kurima/moai_robo_yogurt_lover/yogurt_05.png",
+      "images/kurima/moai_robo_yogurt_lover/yogurt_06.png",
+      "images/kurima/moai_robo_yogurt_lover/yogurt_07.png",
+      "images/kurima/moai_robo_yogurt_lover/yogurt_08.png"
+    ]
+  },
+  "mob_moai_robo": {
+    "raw": [],
+    "studio": [
+      "images/kurima/mob_moai_robo/main.jpg",
+      "images/kurima/mob_moai_robo/mobmoai_01.png",
+      "images/kurima/mob_moai_robo/mobmoai_04.png",
+      "images/kurima/mob_moai_robo/mobmoai_05.png",
+      "images/kurima/mob_moai_robo/mobmoai_06.png",
+      "images/kurima/mob_moai_robo/mobmoai_07.png",
+      "images/kurima/mob_moai_robo/mobmoai_08.png"
+    ]
+  },
+  "naisho_moai": {
+    "raw": [],
+    "studio": [
+      "images/kurima/naisho_moai/naisho_01.jpg",
+      "images/kurima/naisho_moai/naisho_02.jpg",
+      "images/kurima/naisho_moai/naisho_03.jpg",
+      "images/kurima/naisho_moai/naisho_05.jpg",
+      "images/kurima/naisho_moai/naisho_moai_6.png"
     ]
   },
   "nitto_osuwari_moai_penstand": {
-    "raw": [],
+    "raw": [
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151720_001.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151737_002.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151747_003.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151805_004.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151818_005.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151829_006.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151852_007.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151900_008.jpg"
+    ],
     "studio": [
       "images/kurima/nitto_osuwari_moai_penstand/studio/20261101.png",
-      "images/kurima/nitto_osuwari_moai_penstand/studio/雪白と黒のモアイ型ペンホルダー.png"
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/003_A.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/003_B2.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/004_A.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/004_B2.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/005_A.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/005_B2.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/006_A.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/006_B2.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/007_A.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/007_B2.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/008_A.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/008_B2.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/ニットおすわりモアイペン立て_master.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/モアイ型ペンホルダーのデスク風景-4.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/モアイ型ペンホルダーのデスク風景-6.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/モアイ型ペン立てとコーヒーブレイク-5.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/モアイ型ペン立てと仕事机-1.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/モアイ型ペン立てのデスク風景-3.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/雪白と黒のモアイ型ペンホルダー.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/木製デスクのモアイ型ペン立て-2.png",
+      "images/kurima/nitto_osuwari_moai_penstand/generated_scenes_all_angles/001_home.png",
+      "images/kurima/nitto_osuwari_moai_penstand/generated_scenes_all_angles/001_office.png",
+      "images/kurima/nitto_osuwari_moai_penstand/generated_scenes_all_angles/002_office.png",
+      "images/kurima/nitto_osuwari_moai_penstand/generated_scenes_v2/home_desk.png",
+      "images/kurima/nitto_osuwari_moai_penstand/generated_scenes_v2/office_desk.png",
+      "images/kurima/nitto_osuwari_moai_penstand/nitto_osuwari_moai_penstand.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/original_texture_scenes_20261206/boundary_check.png",
+      "images/kurima/nitto_osuwari_moai_penstand/original_texture_scenes_20261206/home_background.png",
+      "images/kurima/nitto_osuwari_moai_penstand/original_texture_scenes_20261206/home_desk.png",
+      "images/kurima/nitto_osuwari_moai_penstand/original_texture_scenes_20261206/office_background.png",
+      "images/kurima/nitto_osuwari_moai_penstand/original_texture_scenes_20261206/office_desk.png",
+      "images/kurima/nitto_osuwari_moai_penstand/original_texture_scenes_20261206/original_005_cutout.png",
+      "images/kurima/nitto_osuwari_moai_penstand/original_texture_scenes_20261206/original_005_mask.png"
+    ]
+  },
+  "nomidakure_moai_robo": {
+    "raw": [],
+    "studio": [
+      "images/kurima/nomidakure_moai_robo/nomidakure_01.png",
+      "images/kurima/nomidakure_moai_robo/nomidakure_02.png",
+      "images/kurima/nomidakure_moai_robo/nomidakure_03.png"
+    ]
+  },
+  "nukayorokobi_moai_pen": {
+    "raw": [],
+    "studio": [
+      "images/kurima/nukayorokobi_moai_pen/nukayorokobi_01.png",
+      "images/kurima/nukayorokobi_moai_pen/nukayorokobi_02.png",
+      "images/kurima/nukayorokobi_moai_pen/nukayorokobi_03.png",
+      "images/kurima/nukayorokobi_moai_pen/nukayorokobi_04.png",
+      "images/kurima/nukayorokobi_moai_pen/nukayorokobi_05.jpg"
     ]
   },
   "osuwari_moai_pen": {
     "raw": [
+      "images/kurima/osuwari_moai_pen/raw/making/osuwari_moai_pen_MAKING_20261101_221127_001.jpg",
       "images/kurima/osuwari_moai_pen/raw/osuwari_moai_pen_RAW_20261031_150436_001.jpg"
     ],
-    "studio": []
+    "studio": [
+      "images/kurima/osuwari_moai_pen/cover.jpg"
+    ]
+  },
+  "positive_moai_pen": {
+    "raw": [],
+    "studio": [
+      "images/kurima/positive_moai_pen/positive_moai_hachimaki.png",
+      "images/kurima/positive_moai_pen/positive_moai_pen_4.png",
+      "images/kurima/positive_moai_pen/positive_sub_01.png"
+    ]
+  },
+  "red_moairobo": {
+    "raw": [],
+    "studio": [
+      "images/kurima/red_moairobo/IMG_1065_studio.png",
+      "images/kurima/red_moairobo/IMG_1066_studio.png",
+      "images/kurima/red_moairobo/IMG_1067_studio_blue.png",
+      "images/kurima/red_moairobo/IMG_1069_studio.png"
+    ]
+  },
+  "tasogare_moai": {
+    "raw": [],
+    "studio": [
+      "images/kurima/tasogare_moai/detail_01.jpg",
+      "images/kurima/tasogare_moai/detail_02.jpg",
+      "images/kurima/tasogare_moai/detail_03.jpg",
+      "images/kurima/tasogare_moai/detail_04.jpg",
+      "images/kurima/tasogare_moai/detail_05.jpg",
+      "images/kurima/tasogare_moai/detail_06.jpg",
+      "images/kurima/tasogare_moai/detail_07.jpg",
+      "images/kurima/tasogare_moai/detail_08.jpg",
+      "images/kurima/tasogare_moai/detail_09.jpg"
+    ]
+  },
+  "tegotae_moai_pen": {
+    "raw": [],
+    "studio": [
+      "images/kurima/tegotae_moai_pen/tegotae_01.png",
+      "images/kurima/tegotae_moai_pen/tegotae_02.png"
+    ]
   },
   "trio_collab": {
     "raw": [],
     "studio": [
       "images/kurima/trio_collab/studio/trio_collab_desk.jpg",
-      "images/kurima/trio_collab/studio/trio_collab_master.jpg"
+      "images/kurima/trio_collab/studio/trio_collab_master.jpg",
+      "images/kurima/trio_collab/trio_collab_desk.jpg",
+      "images/kurima/trio_collab/trio_collab_master.jpg"
+    ]
+  },
+  "yatta_moai": {
+    "raw": [],
+    "studio": [
+      "images/kurima/yatta_moai/IMG_1070_studio.png",
+      "images/kurima/yatta_moai/IMG_1071_studio.png",
+      "images/kurima/yatta_moai/IMG_1072_studio.png",
+      "images/kurima/yatta_moai/IMG_1083_studio.png",
+      "images/kurima/yatta_moai/okIMG_1073_studio.png"
+    ]
+  },
+  "ハイレグモアイ_master": {
+    "raw": [
+      "images/kurima/ハイレグモアイ_master/raw/making/ハイレグモアイ_master_MAKING_20261107_185141_001.jpg",
+      "images/kurima/ハイレグモアイ_master/raw/making/ハイレグモアイ_master_MAKING_20261107_185148_002.jpg",
+      "images/kurima/ハイレグモアイ_master/raw/making/ハイレグモアイ_master_MAKING_20261107_185154_003.jpg",
+      "images/kurima/ハイレグモアイ_master/raw/making/ハイレグモアイ_master_MAKING_20261107_185154_004.jpg",
+      "images/kurima/ハイレグモアイ_master/raw/making/ハイレグモアイ_master_MAKING_20261107_185154_005.jpg",
+      "images/kurima/ハイレグモアイ_master/raw/making/ハイレグモアイ_master_MAKING_20261107_185154_006.jpg",
+      "images/kurima/ハイレグモアイ_master/raw/making/ハイレグモアイ_master_MAKING_20261107_185154_007.jpg",
+      "images/kurima/ハイレグモアイ_master/raw/making/ハイレグモアイ_master_MAKING_20261107_185154_008.jpg"
+    ],
+    "studio": [
+      "images/kurima/ハイレグモアイ_master/ハイレグモアイ_master.jpg"
     ]
   }
 };

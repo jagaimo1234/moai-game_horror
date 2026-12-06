@@ -1834,12 +1834,18 @@
 
           <!-- Section 1: 現在のお品書き公開構成 (トレイ) -->
           <div style="background:rgba(0,0,0,0.3); border:1.5px solid rgba(0,210,255,0.3); border-radius:12px; padding:14px 16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span style="font-size:14px; font-weight:bold; color:var(--accent);">📋 お品書き掲載順（左端が★代表カバー画像）</span>
                 <span id="img-manager-count-badge" style="font-size:11px; background:rgba(0,210,255,0.15); color:var(--accent); padding:2px 8px; border-radius:10px; font-weight:bold;">0枚選択中</span>
               </div>
-              <span style="font-size:11px; opacity:0.6;">◀ ▶ で並び替え、✕ で除外</span>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <input type="file" id="img-manager-replace-input" accept="image/*,video/*" style="display:none;" onchange="handleReplaceFileSelect(event)">
+                <button type="button" onclick="triggerReplaceImage('main')" style="background:rgba(255,215,0,0.16); border:1px solid rgba(255,215,0,0.7); color:gold; font-size:11px; font-weight:bold; padding:4px 10px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;" title="代表カバー画像を別ファイルに直接差し替えます">
+                  <span>🔄</span> 代表カバーを差し替え
+                </button>
+                <span style="font-size:11px; opacity:0.6;">◀ ▶ 並替 / 🔄 差替 / ✕ 除外</span>
+              </div>
             </div>
 
             <!-- Selected Images Horizontal Flex Container -->
@@ -1898,7 +1904,10 @@
                     <div style="font-size:12px; font-weight:bold; color:#fff;">この拡大写真の採用操作</div>
                     <div id="img-preview-subdesc" style="font-size:10px; color:#aaa;">プレビューを確認してワンクリックで決定できます</div>
                   </div>
-                  <div style="display:flex; gap:8px;">
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" id="btn-inspect-replace" onclick="triggerReplaceImage('inspect')" class="btn" style="background:rgba(255,159,28,0.18); border:1.5px solid #ff9f1c; color:#ffb84d; font-size:11px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;" title="いま拡大中の画像を別ファイルに差し替えます">
+                      <span>🔄</span> 別画像に差し替え
+                    </button>
                     <button type="button" id="btn-inspect-promote" onclick="promoteInspectedImage()" class="btn" style="background:rgba(255,215,0,0.15); border:1.5px solid gold; color:gold; font-size:11px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;">
                       <span>★</span> 代表カバーに設定
                     </button>
@@ -1984,27 +1993,38 @@
           <div style="background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:16px; flex:1; display:flex; flex-direction:column;">
             
             <!-- Library Tabs & Sub-info -->
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
-              <div style="display:flex; gap:8px;">
-                <button type="button" class="btn" id="btn-pool-studio" onclick="switchImagePoolTab('studio')" style="background:rgba(112,214,255,0.2); border:1px solid #70d6ff; color:#70d6ff; font-size:12px; font-weight:bold; padding:6px 14px; border-radius:6px; cursor:pointer;">
-                  🎨 Studio Moai 背景処理済 (<span id="pool-count-studio">0</span>)
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn" id="btn-pool-studio" onclick="switchImagePoolTab('studio')" style="background:rgba(112,214,255,0.2); border:1px solid #70d6ff; color:#70d6ff; font-size:12px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer;">
+                  🎨 Studio 背景処理済 (<span id="pool-count-studio">0</span>)
                 </button>
-                <button type="button" class="btn" id="btn-pool-raw" onclick="switchImagePoolTab('raw')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.2); color:#aaa; font-size:12px; font-weight:bold; padding:6px 14px; border-radius:6px; cursor:pointer;">
+                <button type="button" class="btn" id="btn-pool-uploaded" onclick="switchImagePoolTab('uploaded')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.2); color:#aaa; font-size:12px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer;">
+                  ☁️ 手動UP / フォルダ読込 (<span id="pool-count-uploaded">0</span>)
+                </button>
+                <button type="button" class="btn" id="btn-pool-raw" onclick="switchImagePoolTab('raw')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.2); color:#aaa; font-size:12px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer;">
                   📸 RAW 元画像 (<span id="pool-count-raw">0</span>)
                 </button>
-                <button type="button" class="btn" id="btn-pool-all" onclick="switchImagePoolTab('all')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.2); color:#aaa; font-size:12px; font-weight:bold; padding:6px 14px; border-radius:6px; cursor:pointer;">
-                  📁 すべての候補 (<span id="pool-count-all">0</span>)
+                <button type="button" class="btn" id="btn-pool-all" onclick="switchImagePoolTab('all')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.2); color:#aaa; font-size:12px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer;">
+                  📁 すべて (<span id="pool-count-all">0</span>)
                 </button>
               </div>
-              <div style="display:flex; align-items:center; gap:10px;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <input type="file" id="img-manager-file-input" accept="image/*,video/*" multiple style="display:none;" onchange="handleDirectFileSelect(event)">
-                <button type="button" onclick="document.getElementById('img-manager-file-input').click()" style="background:rgba(255,159,28,0.15); border:1px solid #ff9f1c; color:#ff9f1c; font-size:11px; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:5px;">
-                  <span>📸</span> 写真を直接追加 (RAW/アップロード)
+                <input type="file" id="img-manager-folder-input" webkitdirectory directory multiple style="display:none;" onchange="handleDirectFolderSelect(event)">
+                <button type="button" onclick="document.getElementById('img-manager-file-input').click()" style="background:rgba(255,159,28,0.18); border:1px solid #ff9f1c; color:#ffb84d; font-size:11px; padding:6px 11px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:4px;" title="PCやスマホから画像を直接アップロードして追加">
+                  <span>📸</span> 写真を追加 (直接UP)
                 </button>
-                <div style="font-size:11px; opacity:0.65;">
-                  💡 タップでお品書きに追加／除外
-                </div>
+                <button type="button" onclick="document.getElementById('img-manager-folder-input').click()" style="background:rgba(46,204,113,0.16); border:1px solid #2ecc71; color:#58d68d; font-size:11px; padding:6px 11px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:4px;" title="PCのローカルフォルダ（サブフォルダ含む）を待ち時間ゼロで丸ごと候補に表示">
+                  <span>📂</span> ローカルフォルダから直接読込
+                </button>
+                <button type="button" onclick="reloadLocalAssetsDataJs()" style="background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.22); color:#ddd; font-size:11px; padding:6px 10px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:4px;" title="同期済みの最新フォルダ一覧 (data.js) を再読み込みします">
+                  <span>🔄</span> 同期再読込
+                </button>
               </div>
+            </div>
+            <div style="font-size:11px; color:rgba(255,255,255,0.65); margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+              <span>💡 <b>ドラッグ＆ドロップ</b>・<b>Ctrl+V 貼付</b>・<b>ローカルフォルダ直接読込</b>すべて対応！選んだ画像は「お品書きに反映・確定」でクラウドへ即保存＆即時反映されます。</span>
+              <span style="opacity:0.75;">タップで拡大 / ダブルクリックで追加・除外</span>
             </div>
 
             <!-- Pool Images Grid -->
@@ -3580,6 +3600,94 @@
     }
     const auth = getAuth(app);
     const provider = new GoogleAuthProvider();
+    window.db = db;
+    window.auth = auth;
+
+    // ====================================================================
+    // ☁️ クラウド即時画像ストア (settings/work_img_*) 読み書きエンジン
+    //    ・1枚1ドキュメントで保存し、works_master/custom_products には短い
+    //      参照トークン "cloudimg://<docId>" のみを格納（1MB上限を完全回避！）
+    //    ・手動アップロード・差し替えした瞬間にお品書き＆POSへ即時反映！
+    // ====================================================================
+    const _cloudImgInFlight = new Set();
+
+    async function saveDataUrlToCloudImg(src, pId, fileName = '') {
+      if (!src || typeof src !== 'string') return src;
+      if (!src.startsWith('data:image/')) return src; // 既にパスまたは cloudimg:// ならそのまま返す
+
+      const targetDb = db || window.db;
+      if (!targetDb) throw new Error('Firestoreデータベースに接続できません');
+
+      // 画質維持しつつFirestore 1MB制限に余裕で収まるサイズへ最適化 (通常 50〜180KB)
+      let optimized = await convertToOptimizedDataUrl(src, 1080, 0.82);
+      if (optimized && optimized.length > 720000) {
+        optimized = await convertToOptimizedDataUrl(src, 840, 0.72);
+      }
+      if (optimized && optimized.length > 850000) {
+        optimized = await convertToOptimizedDataUrl(src, 680, 0.65);
+      }
+
+      const safePid = String(pId || 'work').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 28) || 'work';
+      const rand = Math.random().toString(36).slice(2, 7);
+      const docId = `work_img_${safePid}_${Date.now().toString(36)}_${rand}`;
+      const labelName = fileName || (window.MOAI_TEMP_FILE_LABELS && window.MOAI_TEMP_FILE_LABELS.get(src)) || `${safePid}_upload.webp`;
+
+      await setDoc(doc(targetDb, 'settings', docId), {
+        dataUrl: optimized,
+        productId: pId || '',
+        name: labelName,
+        updatedAt: Date.now()
+      });
+
+      window.MOAI_CLOUD_IMAGE_MAP[docId] = optimized;
+      window.MOAI_CLOUD_IMAGE_META[docId] = { name: labelName, productId: pId || '', updatedAt: Date.now() };
+      return 'cloudimg://' + docId;
+    }
+    window.saveDataUrlToCloudImg = saveDataUrlToCloudImg;
+
+    async function hydrateCloudImagesFromFirestore(triggerRerender = true) {
+      if (typeof window.collectCloudImageDocIds !== 'function') return 0;
+      const docIds = window.collectCloudImageDocIds(window.worksMasterData, window.customProductsData);
+      const missing = docIds.filter(id => id && !window.MOAI_CLOUD_IMAGE_MAP[id] && !_cloudImgInFlight.has(id));
+      if (missing.length === 0) return 0;
+
+      missing.forEach(id => _cloudImgInFlight.add(id));
+      let loadedCount = 0;
+      await Promise.all(missing.map(async (docId) => {
+        try {
+          const snap = await getDoc(doc(db, 'settings', docId));
+          if (snap.exists()) {
+            const d = snap.data() || {};
+            if (d.dataUrl) {
+              window.MOAI_CLOUD_IMAGE_MAP[docId] = d.dataUrl;
+              window.MOAI_CLOUD_IMAGE_META[docId] = {
+                name: d.name || '',
+                productId: d.productId || '',
+                updatedAt: d.updatedAt || 0
+              };
+              loadedCount++;
+            }
+          }
+        } catch (err) {
+          console.warn('Cloud image hydrate error:', docId, err);
+        } finally {
+          _cloudImgInFlight.delete(docId);
+        }
+      }));
+
+      if (loadedCount > 0 && triggerRerender) {
+        if (typeof renderAll === 'function') renderAll();
+        if (activeSysTabId === 'catalog' && typeof window.renderCatalogView === 'function') window.renderCatalogView();
+        const modalEl = document.getElementById('work-image-selector-modal');
+        if (modalEl && modalEl.style.display !== 'none') {
+          if (typeof renderDraftTray === 'function') renderDraftTray();
+          if (typeof renderImagePool === 'function') renderImagePool();
+          if (typeof window.updateInspectImageUI === 'function') window.updateInspectImageUI();
+        }
+      }
+      return loadedCount;
+    }
+    window.hydrateCloudImagesFromFirestore = hydrateCloudImagesFromFirestore;
 
 
     const rankingConfig = {
@@ -3591,7 +3699,7 @@
     const rankingApp = initializeApp(rankingConfig, "rankingApp");
     const rdb = getDatabase(rankingApp);
 
-    // Firestore 1MB上限対策：既存マスター作品の巨大なBase64 DataURLを一掃し、正規ローカル画像パスに置換＆不要なキャッシュを除去
+    // Firestore 1MB上限対策：works_master / custom_products 内の巨大Base64直書きのみを保護整理（cloudimg:// は完全保持！）
     function cleanseMasterData(data) {
       if (!data || typeof data !== "object") return {};
       const cleaned = {};
@@ -3601,10 +3709,30 @@
         if (!item || typeof item !== "object" || id.includes(".") || id === "dev_1792332209364" || id === "moai_losscut_RAW_20261105_201128_001") continue;
         const cItem = { ...item };
         delete cItem.optimizedImages;
-        delete cItem.imageBackups;
         delete cItem.optimizedCover;
 
-        // MASTER_PRODUCTS（data.js）から正規の作品アセットを厳密に特定
+        // 軽量なセーブ履歴 (パス・cloudimg:// のみ、最新5件) は保持
+        if (Array.isArray(cItem.imageBackups)) {
+          cItem.imageBackups = cItem.imageBackups
+            .map(b => {
+              if (!b || typeof b !== 'object') return null;
+              const bImg = (typeof b.image === 'string' && !b.image.startsWith('data:image/')) ? b.image : '';
+              const bSubs = Array.isArray(b.images) ? b.images.filter(u => typeof u === 'string' && !u.startsWith('data:image/')) : [];
+              if (!bImg && bSubs.length === 0) return null;
+              return { timestamp: b.timestamp || Date.now(), image: bImg, images: bSubs };
+            })
+            .filter(Boolean)
+            .slice(-5);
+        }
+
+        // クラウドアップロード済み画像プール (cloudimg:// / パスのみ保持)
+        if (Array.isArray(cItem.uploadedImages)) {
+          cItem.uploadedImages = Array.from(new Set(
+            cItem.uploadedImages.filter(u => typeof u === 'string' && u && !u.startsWith('data:image/'))
+          )).slice(-30);
+        }
+
+        // MASTER_PRODUCTS（data.js）から正規の作品アセットを特定
         const normalize = (s) => (s || '').replace(/\s+/g, '').replace(/\n/g, '').toLowerCase();
         const masterProd = masterList.find(m => {
           if (m.id === id) return true;
@@ -3613,35 +3741,39 @@
           return false;
         });
 
-        const masterImg = (masterProd && masterProd.image && !masterProd.image.startsWith('data:')) ? masterProd.image : null;
+        const masterImg = (masterProd && masterProd.rawImage && !masterProd.rawImage.startsWith('data:'))
+          ? masterProd.rawImage
+          : ((masterProd && masterProd.image && !masterProd.image.startsWith('data:')) ? masterProd.image : null);
 
-        // 1. カバー画像（image）のクレンジング
+        // 1. カバー画像（image）のクレンジング (cloudimg:// はそのまま保護！)
         if (typeof cItem.image === 'string') {
           if (cItem.image.startsWith('data:image/')) {
-            // Base64画像は正規パス、またはローカル保存パスへ置換
             cItem.image = masterImg || `images/kurima/${id}.jpg`;
-          } else if (!cItem.imageConfigured && masterImg && cItem.image !== masterImg) {
-            // 個別手動設定されていない既存作品に紛れ込んだ架空パス（images/kurima/<id>.jpg 等）を除去し、data.jsを優先！
+          } else if (!cItem.imageConfigured && !cItem.image.startsWith('cloudimg://') && masterImg && cItem.image !== masterImg) {
             delete cItem.image;
           }
         }
 
-        // 2. サブ画像（images）のクレンジング
+        // 2. サブ画像（images）のクレンジング (cloudimg:// はそのまま保護！)
         if (Array.isArray(cItem.images)) {
-          cItem.images = cItem.images.map(img => {
-            if (typeof img === 'string' && img.startsWith('data:image/')) {
-              return null;
-            }
-            return img;
-          }).filter(Boolean);
+          cItem.images = cItem.images.filter(img => typeof img === 'string' && img && !img.startsWith('data:image/'));
         }
 
-        // 3. バリエーションまとめ画像（catalogGroupImages）のクレンジング
+        // 3. バリエーションまとめ画像・個別SKU画像のクレンジング (cloudimg:// はそのまま保護！)
         if (typeof cItem.catalogGroupImage === 'string' && cItem.catalogGroupImage.startsWith('data:image/')) {
           cItem.catalogGroupImage = masterImg || `images/kurima/${id}.jpg`;
         }
         if (Array.isArray(cItem.catalogGroupImages)) {
-          cItem.catalogGroupImages = cItem.catalogGroupImages.filter(img => typeof img === 'string' && !img.startsWith('data:image/'));
+          cItem.catalogGroupImages = cItem.catalogGroupImages.filter(img => typeof img === 'string' && img && !img.startsWith('data:image/'));
+        }
+        if (Array.isArray(cItem.variants)) {
+          cItem.variants = cItem.variants.map(v => {
+            if (!v || typeof v !== 'object') return v;
+            const cv = { ...v };
+            if (typeof cv.image === 'string' && cv.image.startsWith('data:image/')) cv.image = null;
+            if (Array.isArray(cv.images)) cv.images = cv.images.filter(img => typeof img === 'string' && img && !img.startsWith('data:image/'));
+            return cv;
+          });
         }
 
         cleaned[id] = cItem;
@@ -3916,12 +4048,13 @@
               }
             }
             const cpStr = JSON.stringify(cleaned);
-            const needsCpCleanse = cpStr.length > 30000 || cpStr.includes('data:image/') || cpStr.includes('"optimizedImages"') || cpStr.includes('"imageBackups"');
+            const needsCpCleanse = cpStr.length > 400000 || cpStr.includes('data:image/') || cpStr.includes('"optimizedImages"');
             const safeCleaned = needsCpCleanse ? cleanseMasterData(cleaned) : cleaned;
             window.customProductsData = safeCleaned;
             if ((hasCorrupt || needsCpCleanse) && auth && auth.currentUser) {
               setDoc(doc(db, "settings", "custom_products"), safeCleaned).catch(e => console.warn("Cleanse custom_products error:", e));
             }
+            hydrateCloudImagesFromFirestore(true);
           }
           renderAll();
         });
@@ -4078,7 +4211,7 @@
           if (needsRemoveDuplicate) hasNewSeed = true;
 
           const rawDocStr = JSON.stringify(currentData);
-          const needsCleanse = rawDocStr.length > 50000 || rawDocStr.includes('data:image/') || rawDocStr.includes('"optimizedImages"') || rawDocStr.includes('"imageBackups"');
+          const needsCleanse = rawDocStr.length > 400000 || rawDocStr.includes('data:image/') || rawDocStr.includes('"optimizedImages"');
           if (needsCleanse && auth.currentUser) {
             console.log("works_master auto-cleanse triggered, original size: " + rawDocStr.length);
             const cleanedWM = cleanseMasterData(currentData);
@@ -4098,6 +4231,7 @@
             }
           }
 
+          hydrateCloudImagesFromFirestore(true);
           if (activeSysTabId === 'catalog' && typeof window.renderCatalogView === 'function') window.renderCatalogView();
           if (typeof renderAll === 'function') renderAll();
         });
@@ -7713,39 +7847,56 @@
             const previewEl = document.getElementById('work-detail-img-preview');
             if (previewEl) previewEl.src = dataUrl;
 
-            // Firestore に保存
-            if (window.db && window.auth && window.auth.currentUser) {
-              const cpRef = window.db.collection('settings').doc('custom_products');
-              const wmRef = window.db.collection('settings').doc('works_master');
+            // Firestore にクラウド即時保存 (settings/work_img_* + cloudimg:// 参照トークン)
+            const targetDb = db || window.db;
+            const targetAuth = auth || window.auth;
+            if (targetDb && targetAuth && targetAuth.currentUser) {
+              const cloudRef = await saveDataUrlToCloudImg(dataUrl, pId, file.name);
 
-              const cpUpdate = {};
-              cpUpdate[`${pId}.image`] = dataUrl;
-              cpUpdate[`${pId}.isTempImage`] = false;
+              const cpData = cleanseMasterData(window.customProductsData);
+              if (!cpData[pId]) cpData[pId] = {};
+              const wmData = cleanseMasterData(window.worksMasterData);
+              if (!wmData[pId]) wmData[pId] = {};
 
-              const wmUpdate = {};
-              wmUpdate[`${pId}.image`] = dataUrl;
-              wmUpdate[`${pId}.isTempImage`] = false;
+              const existingSubs = Array.isArray(wmData[pId].images) ? wmData[pId].images.filter(u => u && u !== cloudRef) : [];
+              const existingPool = Array.isArray(wmData[pId].uploadedImages) ? wmData[pId].uploadedImages : [];
+              const nextPool = Array.from(new Set([cloudRef, ...existingPool])).slice(0, 30);
+
+              Object.assign(cpData[pId], {
+                image: cloudRef,
+                images: existingSubs,
+                imageConfigured: true,
+                isTempImage: false,
+                updatedAt: Date.now()
+              });
+              Object.assign(wmData[pId], {
+                image: cloudRef,
+                images: existingSubs,
+                uploadedImages: nextPool,
+                imageConfigured: true,
+                isTempImage: false,
+                updatedAt: Date.now()
+              });
+
+              const safeCp = cleanseMasterData(cpData);
+              const safeWm = cleanseMasterData(wmData);
 
               await Promise.all([
-                cpRef.set(cpUpdate, { merge: true }),
-                wmRef.set(wmUpdate, { merge: true })
+                setDoc(doc(targetDb, 'settings', 'custom_products'), safeCp),
+                setDoc(doc(targetDb, 'settings', 'works_master'), safeWm)
               ]);
 
-              // ローカルステートも更新
-              if (window.customProductsData && window.customProductsData[pId]) {
-                window.customProductsData[pId].image = dataUrl;
-                window.customProductsData[pId].isTempImage = false;
-              }
-              if (window.worksMasterData && window.worksMasterData[pId]) {
-                window.worksMasterData[pId].image = dataUrl;
-                window.worksMasterData[pId].isTempImage = false;
-              }
+              window.customProductsData = safeCp;
+              window.worksMasterData = safeWm;
 
               if (typeof window.renderCatalogView === 'function') {
                 window.renderCatalogView();
               }
+              if (typeof renderAll === 'function') {
+                renderAll();
+              }
 
-              alert('✅ 画像を手動で差し替えました！');
+              alert('✅ 画像を手動で差し替え、クラウド＆お品書きに即時反映しました！');
             } else {
               alert('⚠️ ログインしていないためクラウド保存できませんでしたが、プレビューは更新されました。');
             }
@@ -7753,6 +7904,7 @@
           img.src = e.target.result;
         };
         reader.readAsDataURL(file);
+        event.target.value = '';
       } catch (err) {
         console.error('画像差し替えエラー:', err);
         alert('画像の読み込みに失敗しました: ' + err.message);
@@ -11893,7 +12045,7 @@
       const clearBtn = document.getElementById('btn-clear-group-img');
       const boxEl = document.getElementById('variant-group-img-box');
       if (variantDraftGroupImage) {
-        if (prevEl) { prevEl.src = variantDraftGroupImage; prevEl.style.display = 'block'; }
+        if (prevEl) { prevEl.src = window.resolveImageSrc ? window.resolveImageSrc(variantDraftGroupImage) : variantDraftGroupImage; prevEl.style.display = 'block'; }
         if (emptyEl) emptyEl.style.display = 'none';
         if (clearBtn) clearBtn.style.display = 'inline-block';
         if (boxEl) boxEl.style.border = '2px solid var(--accent)';
@@ -12066,9 +12218,10 @@
       } else {
         grid.innerHTML = candidates.map((src, cIdx) => {
           const isCur = curSelectedImg === src;
+          const displayUrl = window.resolveImageSrc ? window.resolveImageSrc(src) : src;
           return `
             <div onclick="selectVariantPoolImg(${cIdx})" style="flex-shrink:0; width:64px; height:64px; border-radius:8px; overflow:hidden; border:2px solid ${isCur ? 'var(--accent)' : 'rgba(255,255,255,0.18)'}; cursor:pointer; background:#000; position:relative;" title="クリックでこの画像を割り当て">
-              <img src="${src}" style="width:100%; height:100%; object-fit:cover;">
+              <img src="${displayUrl}" style="width:100%; height:100%; object-fit:cover;">
               ${isCur ? `<div style="position:absolute; bottom:0; inset-x:0; background:var(--accent); color:#000; font-size:9px; font-weight:bold; text-align:center;">選択中</div>` : ''}
             </div>
           `;
@@ -12162,9 +12315,10 @@
           : `<span style="background:rgba(255,255,255,0.08); color:#ccc; font-size:10px; padding:2px 6px; border-radius:8px; white-space:nowrap;">SKU #${idx + 1}</span>`;
 
         const isPickingImg = activeVariantImgTargetIdx === idx;
+        const vDisplayUrl = v.image ? (window.resolveImageSrc ? window.resolveImageSrc(v.image) : v.image) : '';
         const thumbHtml = v.image
           ? `<div onclick="openVariantImgPicker(${idx})" style="width:36px; height:36px; border-radius:6px; overflow:hidden; border:1.5px solid ${isPickingImg ? 'var(--accent)' : 'rgba(0,210,255,0.5)'}; cursor:pointer; position:relative; flex-shrink:0;" title="クリックでバリエーション画像を変更">
-               <img src="${v.image}" style="width:100%; height:100%; object-fit:cover;">
+               <img src="${vDisplayUrl}" style="width:100%; height:100%; object-fit:cover;">
              </div>`
           : `<button type="button" onclick="openVariantImgPicker(${idx})" style="width:36px; height:36px; border-radius:6px; background:rgba(255,255,255,0.06); border:1px dashed ${isPickingImg ? 'var(--accent)' : 'rgba(255,255,255,0.25)'}; color:#aaa; cursor:pointer; font-size:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0;" title="お品書き用の個別画像を設定">📷</button>`;
 
@@ -12320,10 +12474,25 @@
       const rawGroupDesc = (document.getElementById('variant-catalog-group-desc')?.value || '').trim().replace(/\\n/g, '\n');
 
       try {
+        // 0. 手動アップロードされたDataURL画像をクラウド即時ストア (cloudimg://) へ自動変換保存
+        let savedGroupImg = variantDraftGroupImage || null;
+        const newlyUploadedRefs = [];
+        if (savedGroupImg && savedGroupImg.startsWith('data:image/')) {
+          savedGroupImg = await saveDataUrlToCloudImg(savedGroupImg, parentId, `${parentId}_group.webp`);
+          newlyUploadedRefs.push(savedGroupImg);
+        }
+        for (let i = 0; i < cleaned.length; i++) {
+          if (cleaned[i].image && cleaned[i].image.startsWith('data:image/')) {
+            cleaned[i].image = await saveDataUrlToCloudImg(cleaned[i].image, parentId, `${parentId}_${cleaned[i].name || i}.webp`);
+            newlyUploadedRefs.push(cleaned[i].image);
+          }
+        }
+
         // 1. Save variants definition to settings/works_master
         const allProducts = window.getFullMasterProducts ? window.getFullMasterProducts(window.customProductsData) : MASTER_PRODUCTS;
         const p = allProducts.find(x => x.id === parentId) || { id: parentId, name: parentId, price: 0 };
-        const updatedMaster = { ...(window.worksMasterData || {}) };
+        const updatedMaster = cleanseMasterData(window.worksMasterData || {});
+        const prevUploaded = Array.isArray(updatedMaster[parentId]?.uploadedImages) ? updatedMaster[parentId].uploadedImages : [];
         updatedMaster[parentId] = {
           ...(updatedMaster[parentId] || {
             workId: parentId,
@@ -12335,11 +12504,13 @@
           catalogDisplayMode,
           catalogGroupTitle: rawGroupTitle || null,
           catalogGroupDesc: rawGroupDesc || null,
-          catalogGroupImage: variantDraftGroupImage || null,
+          catalogGroupImage: savedGroupImg || null,
+          uploadedImages: Array.from(new Set([...newlyUploadedRefs, ...prevUploaded])).slice(0, 30),
           updatedAt: Date.now()
         };
-        window.worksMasterData = updatedMaster;
-        await setDoc(doc(db, "settings", "works_master"), updatedMaster);
+        const safeUpdatedMaster = cleanseMasterData(updatedMaster);
+        window.worksMasterData = safeUpdatedMaster;
+        await setDoc(doc(db, "settings", "works_master"), safeUpdatedMaster);
 
         // 2. Ensure current event's inventoryData has initialized SKU entries (migrating existing parent stock to base SKU once)
         const newInv = { ...inventoryData };
@@ -18290,23 +18461,37 @@
     };
 
     // =========================================================
-    // 🖼️ お品書き画像管理コントローラー (2段スタジオ＆RAW統合UI)
+    // 🖼️ お品書き画像管理コントローラー (クラウド即時保存＆柔軟差し替え対応UI)
     // =========================================================
-        let currentSelectorPosId = null;
+    let currentSelectorPosId = null;
     let currentImageFit = "cover";
     let currentImagePosX = 50;
     let currentImagePosY = 50;
     let currentImageRatio = "1:1"; // "1:1" | "original" | "3:4" | "4:3"
-    let currentInspectImage = ""; // 現在拡大プレビュー中の画像URL
+    let currentInspectImage = ""; // 現在拡大プレビュー中の画像参照 (パス / cloudimg:// / data:)
+    let pendingReplaceMode = null; // 'main' | 'inspect' | number (tray index)
+    const sessionLocalUploadsByWork = {}; // { [pId]: string[] } フォルダ読込や未確定UPを同一セッション内で保持
+
+    function resolveDisplayImg(src) {
+      if (!src) return window.NO_IMAGE_PLACEHOLDER || '';
+      return (typeof window.resolveImageSrc === 'function') ? window.resolveImageSrc(src) : src;
+    }
+
+    function getDisplayFileName(src) {
+      if (!src) return '画像が未選択です';
+      if (typeof window.getImageDisplayLabel === 'function') return window.getImageDisplayLabel(src);
+      return src.startsWith('data:') ? '新規アップロード画像' : src.split('/').pop();
+    }
 
     // 拡大プレビュー画面および比率・位置UIの統合更新
     window.updateInspectImageUI = function() {
       const prevImg = document.getElementById("img-pos-preview");
       const frameEl = document.getElementById("img-preview-frame");
-      const displaySrc = currentInspectImage || currentDraftImages[0] || "";
+      const rawSrc = currentInspectImage || currentDraftImages[0] || "";
+      const resolvedSrc = resolveDisplayImg(rawSrc);
 
       if (prevImg) {
-        prevImg.src = displaySrc || window.NO_IMAGE_PLACEHOLDER;
+        prevImg.src = resolvedSrc || window.NO_IMAGE_PLACEHOLDER;
         prevImg.style.objectFit = currentImageFit;
         prevImg.style.objectPosition = currentImagePosX + "% " + currentImagePosY + "%";
       }
@@ -18345,15 +18530,31 @@
       const fnEl = document.getElementById("img-preview-filename");
       const kindEl = document.getElementById("img-preview-kind");
       if (fnEl) {
-        const fname = displaySrc ? (displaySrc.startsWith("data:") ? "新規アップロード画像 (DataURL)" : displaySrc.split("/").pop()) : "画像が未選択です";
+        const fname = rawSrc ? getDisplayFileName(rawSrc) : "画像が未選択です";
         fnEl.textContent = fname;
         fnEl.title = fname;
       }
       if (kindEl) {
-        const isRaw = displaySrc && (displaySrc.toLowerCase().includes("/raw/") || displaySrc.toLowerCase().includes("_raw"));
-        kindEl.textContent = isRaw ? "📸 RAW元画像" : (displaySrc.startsWith("data:") ? "✨ 新規追加" : "🎨 Studio背景済");
-        kindEl.style.color = isRaw ? "#ff9f1c" : (displaySrc.startsWith("data:") ? "#2ecc71" : "#70d6ff");
-        kindEl.style.background = isRaw ? "rgba(255,159,28,0.15)" : (displaySrc.startsWith("data:") ? "rgba(46,204,113,0.15)" : "rgba(112,214,255,0.15)");
+        const isRaw = rawSrc && (rawSrc.toLowerCase().includes("/raw/") || rawSrc.toLowerCase().includes("_raw"));
+        const isCloud = rawSrc && rawSrc.startsWith("cloudimg://");
+        const isPendingData = rawSrc && rawSrc.startsWith("data:");
+        if (isCloud) {
+          kindEl.textContent = "☁️ クラウド即時保存済";
+          kindEl.style.color = "#2ecc71";
+          kindEl.style.background = "rgba(46,204,113,0.18)";
+        } else if (isPendingData) {
+          kindEl.textContent = "✨ 新規UP (確定で保存)";
+          kindEl.style.color = "#ffd166";
+          kindEl.style.background = "rgba(255,209,102,0.18)";
+        } else if (isRaw) {
+          kindEl.textContent = "📸 RAW元画像";
+          kindEl.style.color = "#ff9f1c";
+          kindEl.style.background = "rgba(255,159,28,0.15)";
+        } else {
+          kindEl.textContent = "🎨 Studio背景済";
+          kindEl.style.color = "#70d6ff";
+          kindEl.style.background = "rgba(112,214,255,0.15)";
+        }
       }
 
       // 比率バッジテキスト
@@ -18391,10 +18592,11 @@
       const statusBadge = document.getElementById("img-preview-badge-status");
       const btnPromote = document.getElementById("btn-inspect-promote");
       const btnToggle = document.getElementById("btn-inspect-toggle");
-      const draftIdx = currentDraftImages.indexOf(displaySrc);
+      const btnReplace = document.getElementById("btn-inspect-replace");
+      const draftIdx = currentDraftImages.indexOf(rawSrc);
 
       if (statusBadge) {
-        if (!displaySrc) {
+        if (!rawSrc) {
           statusBadge.style.display = "none";
         } else if (draftIdx === 0) {
           statusBadge.style.display = "block";
@@ -18417,8 +18619,12 @@
         }
       }
 
+      if (btnReplace) {
+        btnReplace.style.display = "flex";
+      }
+
       if (btnPromote) {
-        if (!displaySrc || draftIdx === 0) {
+        if (!rawSrc || draftIdx === 0) {
           btnPromote.style.display = "none";
         } else {
           btnPromote.style.display = "flex";
@@ -18426,7 +18632,7 @@
       }
 
       if (btnToggle) {
-        if (!displaySrc) {
+        if (!rawSrc) {
           btnToggle.style.display = "none";
         } else {
           btnToggle.style.display = "flex";
@@ -18470,6 +18676,24 @@
       renderImagePool();
     };
 
+    window.inspectDraftByIndex = function(idx) {
+      const src = currentDraftImages[idx];
+      if (src) window.inspectImage(src);
+    };
+
+    window.inspectPoolByIndex = function(idx) {
+      const list = currentCandidateImages[currentPoolTab] || [];
+      const src = list[idx];
+      if (src) window.inspectImage(src);
+    };
+
+    window.togglePoolByIndex = function(idx, e) {
+      if (e) e.stopPropagation();
+      const list = currentCandidateImages[currentPoolTab] || [];
+      const src = list[idx];
+      if (src) window.togglePoolImage(src);
+    };
+
     // 比率（アスペクト比）の切り替え
     window.setImageAspectRatio = function(ratio) {
       currentImageRatio = ratio || "1:1";
@@ -18498,6 +18722,58 @@
       window.updateInspectImageUI();
     };
 
+    // 指定スロット（代表カバー / 拡大中 / 指定インデックス）を別ファイルにワンクリック差し替え
+    window.triggerReplaceImage = function(mode = 'main') {
+      pendingReplaceMode = mode;
+      const input = document.getElementById('img-manager-replace-input');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    };
+
+    window.handleReplaceFileSelect = function(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const mode = pendingReplaceMode !== null ? pendingReplaceMode : 'main';
+      pendingReplaceMode = null;
+
+      compressImageFile(file).then(res => {
+        const url = res.dataUrl;
+        if (window.MOAI_TEMP_FILE_LABELS) window.MOAI_TEMP_FILE_LABELS.set(url, res.name || file.name);
+        if (currentSelectorPosId) {
+          if (!sessionLocalUploadsByWork[currentSelectorPosId]) sessionLocalUploadsByWork[currentSelectorPosId] = [];
+          if (!sessionLocalUploadsByWork[currentSelectorPosId].includes(url)) {
+            sessionLocalUploadsByWork[currentSelectorPosId].unshift(url);
+          }
+        }
+        if (!currentCandidateImages.uploaded.includes(url)) currentCandidateImages.uploaded.unshift(url);
+        if (!currentCandidateImages.all.includes(url)) currentCandidateImages.all.unshift(url);
+
+        if (mode === 'main') {
+          if (currentDraftImages.length === 0) currentDraftImages.push(url);
+          else currentDraftImages[0] = url;
+        } else if (typeof mode === 'number' && mode >= 0 && mode < currentDraftImages.length) {
+          currentDraftImages[mode] = url;
+        } else {
+          // 'inspect': 現在拡大中の画像をその位置で差し替え（トレイ外なら先頭カバーとして採用）
+          const idx = currentDraftImages.indexOf(currentInspectImage);
+          if (idx !== -1) currentDraftImages[idx] = url;
+          else currentDraftImages.unshift(url);
+        }
+
+        currentInspectImage = url;
+        updatePoolCountBadges();
+        renderDraftTray();
+        renderImagePool();
+        window.updateInspectImageUI();
+
+        const statusEl = document.getElementById('img-manager-status');
+        if (statusEl) statusEl.textContent = '✨ 画像を差し替えました！「お品書きに反映・確定」でクラウドへ即反映されます';
+      });
+      e.target.value = '';
+    };
+
     window.onChangeImageFit = function(val) {
       currentImageFit = val || "cover";
       window.updateInspectImageUI();
@@ -18518,9 +18794,9 @@
     };
 
     let currentSelectorTargetSlot = "base"; // "base" | "group" | "sku:<skuId>"
-    let currentDraftImages = []; // Array of image URLs/paths in the selected tray
-    let currentPoolTab = "studio"; // "studio" | "raw" | "all"
-    let currentCandidateImages = { studio: [], raw: [], all: [] };
+    let currentDraftImages = []; // Array of image URLs/paths/cloudimg:// in the selected tray
+    let currentPoolTab = "studio"; // "studio" | "uploaded" | "raw" | "all"
+    let currentCandidateImages = { studio: [], uploaded: [], raw: [], all: [] };
 
     window.onChangeImgManagerVarMode = function(mode) {
       const grpInputs = document.getElementById('img-manager-var-group-inputs');
@@ -18645,7 +18921,7 @@
         }
       }
 
-      // 1. 現在選択中のスロットに応じたお品書き画像一覧の取得
+      // 1. 現在選択中のスロットに応じたお品書き画像一覧の取得 (cloudimg:// トークンを維持)
       const currentList = [];
       if (currentSelectorTargetSlot === 'group') {
         const hasExplicitGroup = 'catalogGroupImage' in wData || Array.isArray(wData.catalogGroupImages);
@@ -18676,9 +18952,11 @@
             });
           }
         } else {
-          if (p.image) currentList.push(p.image);
-          if (Array.isArray(p.images)) {
-            p.images.forEach(url => {
+          const fallbackMain = p.rawImage || p.image;
+          const fallbackSubs = (Array.isArray(p.rawImages) && p.rawImages.length > 0) ? p.rawImages : p.images;
+          if (fallbackMain) currentList.push(fallbackMain);
+          if (Array.isArray(fallbackSubs)) {
+            fallbackSubs.forEach(url => {
               if (url && !currentList.includes(url)) currentList.push(url);
             });
           }
@@ -18716,7 +18994,10 @@
       buildCandidatePool(pId, p, wData);
 
       // 初期拡大インスペクト対象を設定（代表画像があれば代表、なければ候補プールの先頭）
-      currentInspectImage = currentDraftImages[0] || (currentCandidateImages.studio[0] || currentCandidateImages.all[0] || '');
+      currentInspectImage = currentDraftImages[0] || (currentCandidateImages.studio[0] || currentCandidateImages.uploaded[0] || currentCandidateImages.all[0] || '');
+
+      // 未読み込みのクラウド画像があれば即時ロード
+      hydrateCloudImagesFromFirestore(true);
 
       // 3. レンダリング
       renderDraftTray();
@@ -18727,7 +19008,7 @@
       const modalEl = document.getElementById('work-image-selector-modal');
       if (modalEl) {
         modalEl.style.display = 'flex';
-        // ドラッグ＆ドロップ受付の初期化（重複登録防止フラグ）
+        // ドラッグ＆ドロップ & Ctrl+V クリップボード貼付の初期化（重複登録防止フラグ）
         if (!modalEl.dataset.dropBound) {
           modalEl.dataset.dropBound = 'true';
           modalEl.addEventListener('dragover', (e) => {
@@ -18745,7 +19026,25 @@
             e.stopPropagation();
             modalEl.style.background = 'rgba(0,0,0,0.88)';
             if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-              processIncomingFiles(Array.from(e.dataTransfer.files));
+              processIncomingFiles(Array.from(e.dataTransfer.files), { addToTray: true });
+            }
+          });
+          // クリップボードからの画像貼り付け (Ctrl+V) に対応
+          window.addEventListener('paste', (e) => {
+            const m = document.getElementById('work-image-selector-modal');
+            if (!m || m.style.display === 'none' || !currentSelectorPosId) return;
+            const items = e.clipboardData && e.clipboardData.items;
+            if (!items) return;
+            const imgFiles = [];
+            for (const item of items) {
+              if (item.kind === 'file' && item.type && item.type.startsWith('image/')) {
+                const f = item.getAsFile();
+                if (f) imgFiles.push(f);
+              }
+            }
+            if (imgFiles.length > 0) {
+              e.preventDefault();
+              processIncomingFiles(imgFiles, { addToTray: true });
             }
           });
         }
@@ -18790,13 +19089,12 @@
       openWorkImageSelectorModal(prodSelect.value);
     };
 
-    // 画像を最大長辺1200px / JPEG品質0.85にクライアント側で最適化（Firestore 1MB上限回避）
+    // 画像を最大長辺1200px / 高画質にクライアント側で最適化
     function compressImageFile(file, maxWidth = 1200, maxHeight = 1200, quality = 0.85) {
       return new Promise((resolve, reject) => {
-        if (!file.type.startsWith('image/')) {
-          // 動画や画像以外はそのままDataURL化
+        if (!file.type || !file.type.startsWith('image/')) {
           const reader = new FileReader();
-          reader.onload = ev => resolve({ name: file.name, dataUrl: ev.target.result });
+          reader.onload = ev => resolve({ name: file.webkitRelativePath || file.name, dataUrl: ev.target.result });
           reader.onerror = reject;
           reader.readAsDataURL(file);
           return;
@@ -18821,10 +19119,18 @@
             canvas.height = height;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL('image/jpeg', quality);
-            resolve({ name: file.name, dataUrl });
+            let dataUrl = '';
+            try {
+              dataUrl = canvas.toDataURL('image/webp', quality);
+              if (!dataUrl.startsWith('data:image/webp')) {
+                dataUrl = canvas.toDataURL('image/jpeg', quality);
+              }
+            } catch (err) {
+              dataUrl = canvas.toDataURL('image/jpeg', quality);
+            }
+            resolve({ name: file.webkitRelativePath || file.name, dataUrl });
           };
-          img.onerror = () => resolve({ name: file.name, dataUrl: e.target.result });
+          img.onerror = () => resolve({ name: file.webkitRelativePath || file.name, dataUrl: e.target.result });
           img.src = e.target.result;
         };
         reader.onerror = reject;
@@ -18835,28 +19141,122 @@
     window.handleDirectFileSelect = function(e) {
       const files = e.target.files;
       if (!files || files.length === 0) return;
-      processIncomingFiles(Array.from(files));
+      processIncomingFiles(Array.from(files), { addToTray: true });
       e.target.value = '';
     };
 
-    function processIncomingFiles(fileList) {
+    // PC上のローカルフォルダ（サブフォルダ含む）を待ち時間ゼロで丸ごと候補ライブラリへ読み込み
+    window.handleDirectFolderSelect = function(e) {
+      const rawFiles = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (rawFiles.length === 0) return;
+
+      const mediaFiles = rawFiles
+        .filter(f => /\.(jpg|jpeg|png|webp|jfif|gif|bmp)$/i.test(f.name || '') || (f.type && f.type.startsWith('image/')))
+        .sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+
+      if (mediaFiles.length === 0) {
+        alert('選択したフォルダ内に読み込める画像ファイルが見つかりませんでした。');
+        return;
+      }
+
+      // 大量フォルダでもフリーズしないよう最大40枚まで最新順で読み込み
+      const capped = mediaFiles.slice(0, 40);
+      const statusEl = document.getElementById('img-manager-status');
+      if (statusEl) statusEl.textContent = `📂 フォルダから ${capped.length}枚の画像を読み込み中...`;
+
+      processIncomingFiles(capped, { addToTray: false, fromFolder: true });
+    };
+
+    // data.js をキャッシュ回避して再読込し、同期済みフォルダ一覧を即時更新
+    window.reloadLocalAssetsDataJs = function() {
+      if (!currentSelectorPosId) return;
+      const statusEl = document.getElementById('img-manager-status');
+      if (statusEl) statusEl.textContent = '🔄 フォルダ最新データ (data.js) を再読み込み中...';
+
+      const oldScript = document.getElementById('dynamic-data-js-reload');
+      if (oldScript) oldScript.remove();
+
+      const s = document.createElement('script');
+      s.id = 'dynamic-data-js-reload';
+      s.src = `data.js?t=${Date.now()}`;
+      s.onload = () => {
+        if (!currentSelectorPosId) return;
+        const pId = currentSelectorPosId;
+        const allProducts = window.getFullMasterProducts ? window.getFullMasterProducts(window.customProductsData) : MASTER_PRODUCTS;
+        const p = allProducts.find(item => item.id === pId) || { id: pId };
+        const wData = (window.worksMasterData && window.worksMasterData[pId]) || {};
+        buildCandidatePool(pId, p, wData);
+        renderDraftTray();
+        renderImagePool();
+        window.updateInspectImageUI();
+        if (statusEl) {
+          statusEl.textContent = `✅ 最新の同期データを再読込しました（Studio: ${currentCandidateImages.studio.length}枚 / RAW: ${currentCandidateImages.raw.length}枚）`;
+        }
+      };
+      s.onerror = () => {
+        if (statusEl) statusEl.textContent = '⚠️ data.js の再読込に失敗しました。「📂 ローカルフォルダから直接読込」をお使いください。';
+      };
+      document.head.appendChild(s);
+    };
+
+    function processIncomingFiles(fileList, options = {}) {
+      const { addToTray = true, fromFolder = false } = options;
+      const statusEl = document.getElementById('img-manager-status');
+      if (statusEl) statusEl.textContent = `⏳ 画像を最適化読み込み中 (${fileList.length}枚)...`;
+
       const readPromises = fileList.map(f => compressImageFile(f));
       Promise.all(readPromises).then(results => {
+        let firstNewUrl = '';
         results.forEach(res => {
           const url = res.dataUrl;
-          if (!currentCandidateImages.all.includes(url)) {
-            currentCandidateImages.all.push(url);
-            currentCandidateImages.studio.push(url);
+          if (!url) return;
+          if (!firstNewUrl) firstNewUrl = url;
+          if (window.MOAI_TEMP_FILE_LABELS) window.MOAI_TEMP_FILE_LABELS.set(url, res.name || 'アップロード画像');
+
+          if (currentSelectorPosId) {
+            if (!sessionLocalUploadsByWork[currentSelectorPosId]) sessionLocalUploadsByWork[currentSelectorPosId] = [];
+            if (!sessionLocalUploadsByWork[currentSelectorPosId].includes(url)) {
+              sessionLocalUploadsByWork[currentSelectorPosId].unshift(url);
+            }
           }
-          if (!currentDraftImages.includes(url)) {
+          if (!currentCandidateImages.uploaded.includes(url)) {
+            currentCandidateImages.uploaded.unshift(url);
+          }
+          if (!currentCandidateImages.all.includes(url)) {
+            currentCandidateImages.all.unshift(url);
+          }
+          if (addToTray && !currentDraftImages.includes(url)) {
             currentDraftImages.push(url);
           }
         });
-        currentPoolTab = 'studio';
+
+        if (firstNewUrl) currentInspectImage = firstNewUrl;
+        updatePoolCountBadges();
         renderDraftTray();
-        renderImagePool();
-        switchImagePoolTab('studio');
+        switchImagePoolTab('uploaded');
+        window.updateInspectImageUI();
+
+        if (statusEl) {
+          statusEl.textContent = fromFolder
+            ? `📂 フォルダから ${results.length}枚を読み込みました！下の候補から選んで「お品書きに反映・確定」を押してください`
+            : `✨ ${results.length}枚を追加しました！「★代表カバーに設定」や並び替え後、「お品書きに反映・確定」で即保存されます`;
+        }
+      }).catch(err => {
+        console.error('画像読み込みエラー:', err);
+        if (statusEl) statusEl.textContent = '⚠️ 一部の画像読み込みに失敗しました';
       });
+    }
+
+    function updatePoolCountBadges() {
+      const cStudio = document.getElementById('pool-count-studio');
+      const cUploaded = document.getElementById('pool-count-uploaded');
+      const cRaw = document.getElementById('pool-count-raw');
+      const cAll = document.getElementById('pool-count-all');
+      if (cStudio) cStudio.textContent = currentCandidateImages.studio.length;
+      if (cUploaded) cUploaded.textContent = currentCandidateImages.uploaded.length;
+      if (cRaw) cRaw.textContent = currentCandidateImages.raw.length;
+      if (cAll) cAll.textContent = currentCandidateImages.all.length;
     }
 
     // 候補画像の分類
@@ -18866,14 +19266,23 @@
         if (url && typeof url === 'string' && !allKnown.includes(url)) allKnown.push(url);
       };
 
-      if (p.image) addSafe(p.image);
-      if (Array.isArray(p.images)) p.images.forEach(addSafe);
-      if (Array.isArray(p.rawImages)) p.rawImages.forEach(addSafe);
-      if (Array.isArray(p.studioImages)) p.studioImages.forEach(addSafe);
+      // セッション内で手動UP・フォルダ読込された画像を先頭に
+      const sessionUploads = sessionLocalUploadsByWork[pId] || [];
+      sessionUploads.forEach(addSafe);
+
+      // クラウド保存済みの手動アップロード履歴プール
+      if (Array.isArray(wData.uploadedImages)) wData.uploadedImages.forEach(addSafe);
+
       if (wData.image) addSafe(wData.image);
       if (Array.isArray(wData.images)) wData.images.forEach(addSafe);
       if (Array.isArray(wData.rawImages)) wData.rawImages.forEach(addSafe);
       if (Array.isArray(wData.studioImages)) wData.studioImages.forEach(addSafe);
+
+      if (p.rawImage || p.image) addSafe(p.rawImage || p.image);
+      if (Array.isArray(p.rawImages)) p.rawImages.forEach(addSafe);
+      else if (Array.isArray(p.images)) p.images.forEach(addSafe);
+      if (Array.isArray(p.rawImages)) p.rawImages.forEach(addSafe);
+      if (Array.isArray(p.studioImages)) p.studioImages.forEach(addSafe);
 
       if (wData.catalogGroupImage) addSafe(wData.catalogGroupImage);
       if (Array.isArray(wData.catalogGroupImages)) wData.catalogGroupImages.forEach(addSafe);
@@ -18886,21 +19295,24 @@
       // WORK_FOLDER_ASSETS (data.js からのディスクスキャン)
       if (window.WORK_FOLDER_ASSETS) {
         const assetObj = window.WORK_FOLDER_ASSETS[pId] || window.WORK_FOLDER_ASSETS[pId.replace('_gray', '')] || {};
-        if (Array.isArray(assetObj.raw)) assetObj.raw.forEach(addSafe);
         if (Array.isArray(assetObj.studio)) assetObj.studio.forEach(addSafe);
+        if (Array.isArray(assetObj.raw)) assetObj.raw.forEach(addSafe);
         if (pId === 'osuwari_moai_pen' && window.WORK_FOLDER_ASSETS['hadagi_osuwari_moai_pen']) {
           const ha = window.WORK_FOLDER_ASSETS['hadagi_osuwari_moai_pen'];
-          if (Array.isArray(ha.raw)) ha.raw.forEach(addSafe);
           if (Array.isArray(ha.studio)) ha.studio.forEach(addSafe);
+          if (Array.isArray(ha.raw)) ha.raw.forEach(addSafe);
         }
       }
 
       const studioList = [];
+      const uploadedList = [];
       const rawList = [];
 
       allKnown.forEach(url => {
         const lower = url.toLowerCase();
-        if (lower.includes('/raw/') || lower.includes('_raw_') || lower.includes('_raw.')) {
+        if (url.startsWith('cloudimg://') || url.startsWith('data:')) {
+          uploadedList.push(url);
+        } else if (lower.includes('/raw/') || lower.includes('_raw_') || lower.includes('_raw.')) {
           rawList.push(url);
         } else {
           // studio処理済、または通常の作品画像
@@ -18910,17 +19322,12 @@
 
       currentCandidateImages = {
         studio: studioList,
+        uploaded: uploadedList,
         raw: rawList,
         all: allKnown
       };
 
-      // カウントバッジ更新
-      const cStudio = document.getElementById('pool-count-studio');
-      const cRaw = document.getElementById('pool-count-raw');
-      const cAll = document.getElementById('pool-count-all');
-      if (cStudio) cStudio.textContent = studioList.length;
-      if (cRaw) cRaw.textContent = rawList.length;
-      if (cAll) cAll.textContent = allKnown.length;
+      updatePoolCountBadges();
     }
 
     // 上段トレイのレンダリング
@@ -18931,16 +19338,18 @@
       if (!tray) return;
 
       if (currentDraftImages.length === 0) {
-        tray.innerHTML = '<div style="color:#888; font-size:12px; text-align:center; width:100%; padding:30px 10px;">下の写真ライブラリから画像を選んでタップしてください</div>';
+        tray.innerHTML = '<div style="color:#888; font-size:12px; text-align:center; width:100%; padding:30px 10px;">下の写真ライブラリから画像を選ぶか、「📸 写真を追加」／「📂 ローカルフォルダから直接読込」してください</div>';
         return;
       }
 
       tray.innerHTML = currentDraftImages.map((src, idx) => {
         const isMain = idx === 0;
         const isInspected = currentInspectImage === src;
-        const filename = src.split('/').pop();
+        const displayUrl = resolveDisplayImg(src);
+        const filename = getDisplayFileName(src);
+        const safeTitle = filename.replace(/"/g, '&quot;');
         return `
-          <div onclick="inspectImage('${src}')" style="cursor:pointer; flex-shrink:0; width:114px; background:rgba(0,0,0,0.5); border-radius:10px; border:1.5px solid ${isMain ? 'gold' : 'rgba(255,255,255,0.18)'}; outline:${isInspected ? '2.5px solid var(--accent)' : 'none'}; box-shadow:${isInspected ? '0 0 16px rgba(0,210,255,0.7)' : '0 4px 12px rgba(0,0,0,0.4)'}; padding:6px; display:flex; flex-direction:column; gap:4px; position:relative; transition:all 0.2s;">
+          <div onclick="inspectDraftByIndex(${idx})" style="cursor:pointer; flex-shrink:0; width:122px; background:rgba(0,0,0,0.5); border-radius:10px; border:1.5px solid ${isMain ? 'gold' : 'rgba(255,255,255,0.18)'}; outline:${isInspected ? '2.5px solid var(--accent)' : 'none'}; box-shadow:${isInspected ? '0 0 16px rgba(0,210,255,0.7)' : '0 4px 12px rgba(0,0,0,0.4)'}; padding:6px; display:flex; flex-direction:column; gap:4px; position:relative; transition:all 0.2s;">
             <!-- Badge -->
             <div style="font-size:10px; font-weight:bold; color:${isMain ? 'gold' : '#ccc'}; text-align:center; background:${isMain ? 'rgba(255,215,0,0.15)' : 'rgba(255,255,255,0.08)'}; padding:2px 4px; border-radius:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
               ${isMain ? '★ 代表カバー' : `サブ ${idx}`}
@@ -18948,21 +19357,22 @@
             
             <!-- Thumbnail Image -->
             <div style="width:100%; aspect-ratio:1; border-radius:6px; overflow:hidden; background:#000; position:relative;">
-              <img src="${src}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
+              <img src="${displayUrl}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
               <!-- Promote to Main Button -->
               ${!isMain ? `<button type="button" onclick="event.stopPropagation(); promoteToMainImage(${idx})" title="代表画像にする" style="position:absolute; bottom:2px; left:2px; background:rgba(0,0,0,0.85); border:1px solid gold; color:gold; font-size:9px; padding:2px 5px; border-radius:3px; cursor:pointer; font-weight:bold;">★代表へ</button>` : ''}
               ${isInspected ? `<div style="position:absolute; top:2px; right:2px; background:var(--accent); color:#000; font-size:8px; font-weight:bold; padding:1px 4px; border-radius:3px;">🔍 拡大中</div>` : ''}
             </div>
 
             <!-- Filename -->
-            <div style="font-size:9px; color:${isInspected ? 'var(--accent)' : '#888'}; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:${isInspected ? 'bold' : 'normal'};" title="${filename}">
+            <div style="font-size:9px; color:${isInspected ? 'var(--accent)' : '#888'}; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:${isInspected ? 'bold' : 'normal'};" title="${safeTitle}">
               ${filename}
             </div>
 
-            <!-- Action Controls (Left / Right / Delete) -->
+            <!-- Action Controls (Left / Right / Replace / Delete) -->
             <div style="display:flex; justify-content:space-between; align-items:center; gap:2px; margin-top:2px;">
-              <button type="button" onclick="event.stopPropagation(); moveDraftImage(${idx}, -1)" ${idx === 0 ? 'disabled style="opacity:0.2; cursor:default;"' : ''} style="background:rgba(255,255,255,0.1); border:none; color:#fff; border-radius:3px; font-size:10px; flex:1; height:22px; cursor:pointer;">◀</button>
-              <button type="button" onclick="event.stopPropagation(); moveDraftImage(${idx}, 1)" ${idx === currentDraftImages.length - 1 ? 'disabled style="opacity:0.2; cursor:default;"' : ''} style="background:rgba(255,255,255,0.1); border:none; color:#fff; border-radius:3px; font-size:10px; flex:1; height:22px; cursor:pointer;">▶</button>
+              <button type="button" onclick="event.stopPropagation(); moveDraftImage(${idx}, -1)" ${idx === 0 ? 'disabled style="opacity:0.2; cursor:default; background:rgba(255,255,255,0.1); border:none; color:#fff; border-radius:3px; font-size:10px; flex:1; height:22px;"' : 'style="background:rgba(255,255,255,0.1); border:none; color:#fff; border-radius:3px; font-size:10px; flex:1; height:22px; cursor:pointer;"'}>◀</button>
+              <button type="button" onclick="event.stopPropagation(); moveDraftImage(${idx}, 1)" ${idx === currentDraftImages.length - 1 ? 'disabled style="opacity:0.2; cursor:default; background:rgba(255,255,255,0.1); border:none; color:#fff; border-radius:3px; font-size:10px; flex:1; height:22px;"' : 'style="background:rgba(255,255,255,0.1); border:none; color:#fff; border-radius:3px; font-size:10px; flex:1; height:22px; cursor:pointer;"'}>▶</button>
+              <button type="button" onclick="event.stopPropagation(); triggerReplaceImage(${idx})" title="この枠の画像を別ファイルに差し替え" style="background:rgba(255,159,28,0.22); border:1px solid #ff9f1c; color:#ffb84d; border-radius:3px; width:24px; height:22px; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center;">🔄</button>
               <button type="button" onclick="event.stopPropagation(); removeDraftImage(${idx})" title="お品書きから除外" style="background:rgba(231,76,60,0.25); border:1px solid #e74c3c; color:#ff6b6b; border-radius:3px; width:22px; height:22px; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
             </div>
           </div>
@@ -18978,38 +19388,48 @@
       const list = currentCandidateImages[currentPoolTab] || [];
 
       if (list.length === 0) {
-        const tabName = currentPoolTab === 'studio' ? 'Studio Moai背景処理済' : (currentPoolTab === 'raw' ? 'RAW元画像' : '候補');
-        grid.innerHTML = `<div style="grid-column:1 / -1; color:#888; font-size:13px; text-align:center; padding:40px 10px;">
+        const tabLabels = {
+          studio: 'Studio 背景処理済',
+          uploaded: '手動アップロード / ローカルフォルダ読込済',
+          raw: 'RAW元画像',
+          all: '候補'
+        };
+        const tabName = tabLabels[currentPoolTab] || '候補';
+        grid.innerHTML = `<div style="grid-column:1 / -1; color:#888; font-size:13px; text-align:center; padding:36px 10px;">
           ${tabName}画像がまだありません。<br>
-          ${currentPoolTab === 'raw' ? '<span style="font-size:11px; opacity:0.7;">「➕ 写真ファイルを追加」から選択するか、iPhoneアプリで撮影してください</span>' : ''}
+          <span style="font-size:11px; opacity:0.75;">右上の「📸 写真を追加」や「📂 ローカルフォルダから直接読込」、またはドラッグ＆ドロップ／Ctrl+V で即座に追加できます</span>
         </div>`;
         return;
       }
 
-      grid.innerHTML = list.map(src => {
+      grid.innerHTML = list.map((src, idx) => {
         const isSelected = currentDraftImages.includes(src);
         const isInspected = currentInspectImage === src;
-        const filename = src.split('/').pop();
+        const displayUrl = resolveDisplayImg(src);
+        const filename = getDisplayFileName(src);
         const isRaw = src.toLowerCase().includes('/raw/') || src.toLowerCase().includes('_raw');
+        const isCloud = src.startsWith('cloudimg://');
+        const isPending = src.startsWith('data:');
+        const tagText = isCloud ? '☁️ UP済' : (isPending ? '✨ 未保存' : (isRaw ? 'RAW' : 'Studio'));
+        const tagColor = isCloud ? '#2ecc71' : (isPending ? '#ffd166' : (isRaw ? '#ff9f1c' : '#70d6ff'));
 
         return `
-          <div onclick="inspectImage('${src}')" ondblclick="togglePoolImage('${src}')" style="cursor:pointer; position:relative; aspect-ratio:1; border-radius:10px; overflow:hidden; border:2px solid ${isInspected ? '#00d2ff' : (isSelected ? 'rgba(0,210,255,0.6)' : 'rgba(255,255,255,0.12)')}; outline:${isInspected ? '3px solid #00d2ff' : 'none'}; outline-offset:1px; background:#0a0c10; box-shadow:${isInspected ? '0 0 18px rgba(0,210,255,0.85)' : (isSelected ? '0 0 10px rgba(0,210,255,0.3)' : 'none')}; transform:${isInspected ? 'scale(1.02)' : 'scale(1)'}; transition:all 0.2s;" title="クリックで拡大プレビュー、ダブルクリックで追加/除外">
-            <img src="${src}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
+          <div onclick="inspectPoolByIndex(${idx})" ondblclick="togglePoolByIndex(${idx})" style="cursor:pointer; position:relative; aspect-ratio:1; border-radius:10px; overflow:hidden; border:2px solid ${isInspected ? '#00d2ff' : (isSelected ? 'rgba(0,210,255,0.6)' : 'rgba(255,255,255,0.12)')}; outline:${isInspected ? '3px solid #00d2ff' : 'none'}; outline-offset:1px; background:#0a0c10; box-shadow:${isInspected ? '0 0 18px rgba(0,210,255,0.85)' : (isSelected ? '0 0 10px rgba(0,210,255,0.3)' : 'none')}; transform:${isInspected ? 'scale(1.02)' : 'scale(1)'}; transition:all 0.2s;" title="クリックで拡大プレビュー、ダブルクリックで追加/除外">
+            <img src="${displayUrl}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
             
-            <!-- Inspected Badge -->
+            <!-- Inspected / Type Tag -->
             ${isInspected ? `
               <div style="position:absolute; top:6px; left:6px; background:#00d2ff; color:#000; font-size:9px; font-weight:bold; border-radius:4px; padding:2px 6px; box-shadow:0 2px 6px rgba(0,0,0,0.7); z-index:2;">
                 🔍 拡大表示中
               </div>
             ` : `
-              <!-- Type Tag -->
-              <div style="position:absolute; top:6px; left:6px; background:rgba(0,0,0,0.7); color:${isRaw ? '#ff9f1c' : '#70d6ff'}; font-size:9px; padding:2px 5px; border-radius:4px; font-weight:bold;">
-                ${isRaw ? 'RAW' : 'Studio'}
+              <div style="position:absolute; top:6px; left:6px; background:rgba(0,0,0,0.78); color:${tagColor}; font-size:9px; padding:2px 5px; border-radius:4px; font-weight:bold;">
+                ${tagText}
               </div>
             `}
 
             <!-- Right Top Add/Remove Badge -->
-            <div onclick="event.stopPropagation(); togglePoolImage('${src}')" style="position:absolute; top:6px; right:6px; z-index:2; cursor:pointer;" title="${isSelected ? 'お品書きから除外' : 'お品書きに追加'}">
+            <div onclick="togglePoolByIndex(${idx}, event)" style="position:absolute; top:6px; right:6px; z-index:2; cursor:pointer;" title="${isSelected ? 'お品書きから除外' : 'お品書きに追加'}">
               ${isSelected ? `
                 <div style="background:var(--accent); color:#000; font-size:10px; font-weight:bold; border-radius:12px; padding:2px 7px; box-shadow:0 2px 6px rgba(0,0,0,0.6); display:flex; align-items:center; gap:2px;">
                   ✓ 選択中
@@ -19022,7 +19442,7 @@
             </div>
 
             <!-- Filename Bar -->
-            <div style="position:absolute; bottom:0; inset-x:0; background:linear-gradient(transparent, rgba(0,0,0,0.85)); font-size:9px; color:${isInspected ? '#00d2ff' : '#ddd'}; font-weight:${isInspected ? 'bold' : 'normal'}; padding:8px 6px 4px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center;">
+            <div style="position:absolute; bottom:0; inset-x:0; background:linear-gradient(transparent, rgba(0,0,0,0.88)); font-size:9px; color:${isInspected ? '#00d2ff' : '#ddd'}; font-weight:${isInspected ? 'bold' : 'normal'}; padding:8px 6px 4px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center;">
               ${filename}
             </div>
           </div>
@@ -19032,7 +19452,7 @@
 
     window.switchImagePoolTab = function(tabName) {
       currentPoolTab = tabName;
-      ['studio', 'raw', 'all'].forEach(t => {
+      ['studio', 'uploaded', 'raw', 'all'].forEach(t => {
         const btn = document.getElementById(`btn-pool-${t}`);
         if (btn) {
           if (t === tabName) {
@@ -19098,15 +19518,13 @@
     // 画質維持・軽量最適化キャッシュ＆セーブ履歴バックアップ機能
     // ====================================================================
 
-    // 任意の画像URL（パス/DataURL）を、画質を保ったまま軽量DataURL（最大1100px / JPEG 0.83、約100KB）に変換
-
-    function convertToOptimizedDataUrl(src, maxDim = 600, quality = 0.70) {
+    function convertToOptimizedDataUrl(src, maxDim = 1080, quality = 0.82) {
       return new Promise((resolve) => {
         if (!src) return resolve(null);
-        // ファイルパス（images/〜）や通常のURLは、絶対にDataURL化せずそのままパスを返す（ドキュメント容量を節約！）
+        // ファイルパス（images/〜）や cloudimg:// 参照はそのまま返す
         if (!src.startsWith('data:image/')) return resolve(src);
-        // すでに小さいDataURL（30KB以下）ならそのまま再利用
-        if (src.length < 35000) return resolve(src);
+        // すでに十分小さいDataURL（45KB以下）ならそのまま再利用
+        if (src.length < 45000) return resolve(src);
 
         const img = new Image();
         img.crossOrigin = 'anonymous';
@@ -19128,14 +19546,12 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
           try {
-            // WebPが使えるブラウザなら軽量WebPで生成、フォールバックJPEG
             let dataUrl = canvas.toDataURL('image/webp', quality);
             if (!dataUrl.startsWith('data:image/webp')) {
               dataUrl = canvas.toDataURL('image/jpeg', quality);
             }
             resolve(dataUrl);
           } catch (e) {
-            // CORS等でCanvas読取不可の場合は元のURLを返す
             resolve(src);
           }
         };
@@ -19188,10 +19604,13 @@
       }
 
       currentDraftImages = restoredList;
+      currentInspectImage = restoredList[0] || '';
+      hydrateCloudImagesFromFirestore(true);
       renderDraftTray();
       renderImagePool();
+      window.updateInspectImageUI();
       const statusEl = document.getElementById('img-manager-status');
-      if (statusEl) statusEl.textContent = '✨ 過去のセーブ構成を復元しました（「お品書きに反映」で確定）';
+      if (statusEl) statusEl.textContent = '✨ 過去のセーブ構成を復元しました（「お品書きに反映・確定」で保存）';
       document.getElementById('img-manager-backup-select').value = '';
     };
 
@@ -19202,11 +19621,8 @@
       }
 
       const pId = currentSelectorPosId;
-      const mainImg = currentDraftImages[0] || '';
-      const subImgs = currentDraftImages.slice(1);
-
       const statusEl = document.getElementById('img-manager-status');
-      if (statusEl) statusEl.textContent = '画質を最適化してクラウド保護セーブ中...';
+      if (statusEl) statusEl.textContent = '☁️ 画像を最適化してクラウドへ即時保存中...';
 
       try {
         const targetDb = db || window.db;
@@ -19214,10 +19630,32 @@
           throw new Error('Firestoreデータベースに接続できませんでした');
         }
 
-        const [optimizedMain, ...optimizedSubs] = await Promise.all([
-          convertToOptimizedDataUrl(mainImg),
-          ...subImgs.map(s => convertToOptimizedDataUrl(s))
-        ]);
+        // 1. 新規アップロードされた DataURL 画像を 1枚1ドキュメント (settings/work_img_*) へ確実に保存し cloudimg:// 参照に変換！
+        const newlyUploadedRefs = [];
+        const resolvedDraftRefs = [];
+        const pendingUploadsCount = currentDraftImages.filter(u => typeof u === 'string' && u.startsWith('data:image/')).length;
+        let uploadDoneCount = 0;
+
+        for (let i = 0; i < currentDraftImages.length; i++) {
+          const item = currentDraftImages[i];
+          if (typeof item === 'string' && item.startsWith('data:image/')) {
+            uploadDoneCount++;
+            if (statusEl) statusEl.textContent = `☁️ 画像をクラウドへ即時アップロード中 (${uploadDoneCount}/${pendingUploadsCount})...`;
+            const ref = await saveDataUrlToCloudImg(item, pId);
+            resolvedDraftRefs.push(ref);
+            newlyUploadedRefs.push(ref);
+            // セッション内の一時DataURLを保存済みcloudimg://に置き換え（重複UP防止）
+            if (sessionLocalUploadsByWork[pId]) {
+              const sIdx = sessionLocalUploadsByWork[pId].indexOf(item);
+              if (sIdx !== -1) sessionLocalUploadsByWork[pId][sIdx] = ref;
+            }
+          } else if (item) {
+            resolvedDraftRefs.push(item);
+          }
+        }
+
+        const finalMain = resolvedDraftRefs[0] || '';
+        const finalSubs = resolvedDraftRefs.slice(1).filter(Boolean);
 
         const existingWData = (window.worksMasterData && window.worksMasterData[pId]) || {};
         const modeSel = document.getElementById('img-manager-var-mode-select');
@@ -19231,35 +19669,59 @@
         const wmData = cleanseMasterData(window.worksMasterData);
         if (!wmData[pId]) wmData[pId] = {};
 
+        // クラウドアップロード済み画像プールに追記（後で何度でも選び直せる！）
+        const prevPool = Array.isArray(wmData[pId].uploadedImages) ? wmData[pId].uploadedImages : [];
+        const cloudRefsInDraft = resolvedDraftRefs.filter(u => typeof u === 'string' && u.startsWith('cloudimg://'));
+        const nextUploadedPool = Array.from(new Set([...newlyUploadedRefs, ...cloudRefsInDraft, ...prevPool])).slice(0, 30);
+        if (nextUploadedPool.length > 0) {
+          wmData[pId].uploadedImages = nextUploadedPool;
+        }
+
+        // 軽量セーブ履歴の保存（通常版切替前スナップショットを最新5件まで保持）
+        if (currentSelectorTargetSlot === 'base' && (existingWData.image || (Array.isArray(existingWData.images) && existingWData.images.length > 0))) {
+          const prevBackups = Array.isArray(wmData[pId].imageBackups) ? [...wmData[pId].imageBackups] : [];
+          const prevImg = (typeof existingWData.image === 'string' && !existingWData.image.startsWith('data:image/')) ? existingWData.image : '';
+          const prevSubs = Array.isArray(existingWData.images) ? existingWData.images.filter(u => typeof u === 'string' && !u.startsWith('data:image/')) : [];
+          if (prevImg || prevSubs.length > 0) {
+            const lastB = prevBackups[prevBackups.length - 1];
+            const isSameAsLast = lastB && lastB.image === prevImg && JSON.stringify(lastB.images || []) === JSON.stringify(prevSubs);
+            if (!isSameAsLast) {
+              prevBackups.push({ timestamp: Date.now(), image: prevImg, images: prevSubs });
+              wmData[pId].imageBackups = prevBackups.slice(-5);
+            }
+          }
+        }
+
         wmData[pId].catalogDisplayMode = catalogDisplayMode;
         if (rawGTitle) wmData[pId].catalogGroupTitle = rawGTitle;
         if (rawGDesc) wmData[pId].catalogGroupDesc = rawGDesc;
-        if (currentSelectorTargetSlot === 'base') {
-          wmData[pId].imagePosition = `${currentImagePosX}% ${currentImagePosY}%`;
-          wmData[pId].imageFit = currentImageFit;
-          wmData[pId].imageAspectRatio = currentImageRatio;
-        }
 
         if (currentSelectorTargetSlot === 'group') {
-          // バリエーションまとめ画像（1枚または複数枚）として保存
-          wmData[pId].catalogGroupImage = optimizedMain || mainImg || null;
-          wmData[pId].catalogGroupImages = [optimizedMain || mainImg, ...optimizedSubs].filter(Boolean);
+          wmData[pId].catalogGroupImage = finalMain || null;
+          wmData[pId].catalogGroupImages = [finalMain, ...finalSubs].filter(Boolean);
           wmData[pId].catalogGroupImagePosition = `${currentImagePosX}% ${currentImagePosY}%`;
           wmData[pId].catalogGroupImageFit = currentImageFit;
+          wmData[pId].catalogGroupImageAspectRatio = currentImageRatio;
           wmData[pId].updatedAt = Date.now();
           const safeWm = cleanseMasterData(wmData);
           await setDoc(doc(targetDb, 'settings', 'works_master'), safeWm);
           window.worksMasterData = safeWm;
-          alert('✅ バリエーションまとめ画像＆表示設定をお品書きに反映しました！');
+          alert('✅ バリエーションまとめ画像＆表示設定をお品書きに即時反映しました！');
         } else if (currentSelectorTargetSlot.startsWith('sku:')) {
-          // 特定バリエーションの個別画像として保存
           const skuId = currentSelectorTargetSlot.slice(4);
           const vars = Array.isArray(wmData[pId].variants) && wmData[pId].variants.length > 0
             ? [...wmData[pId].variants]
             : (pId === 'osuwari_moai_pen' && window.DEFAULT_OSUWARI_VARIANTS ? [...window.DEFAULT_OSUWARI_VARIANTS] : []);
           wmData[pId].variants = vars.map(v => {
             if (v.skuId === skuId) {
-              return { ...v, image: optimizedMain || mainImg || null, images: [optimizedMain || mainImg, ...optimizedSubs].filter(Boolean), imagePosition: `${currentImagePosX}% ${currentImagePosY}%`, imageFit: currentImageFit };
+              return {
+                ...v,
+                image: finalMain || null,
+                images: [finalMain, ...finalSubs].filter(Boolean),
+                imagePosition: `${currentImagePosX}% ${currentImagePosY}%`,
+                imageFit: currentImageFit,
+                imageAspectRatio: currentImageRatio
+              };
             }
             return v;
           });
@@ -19267,26 +19729,27 @@
           const safeWm = cleanseMasterData(wmData);
           await setDoc(doc(targetDb, 'settings', 'works_master'), safeWm);
           window.worksMasterData = safeWm;
-          alert('✅ 個別バリエーション画像をお品書きに反映しました！');
+          alert('✅ 個別バリエーション画像をお品書きに即時反映しました！');
         } else {
           // 通常版（本体）の画像として保存
-          const finalMain = optimizedMain || mainImg;
-          const finalSubs = optimizedSubs.filter(Boolean);
-
           Object.assign(cpData[pId], {
             image: finalMain,
             images: finalSubs,
             imageConfigured: true,
+            isTempImage: false,
             updatedAt: Date.now()
           });
           Object.assign(wmData[pId], {
             image: finalMain,
             images: finalSubs,
+            imagePosition: `${currentImagePosX}% ${currentImagePosY}%`,
+            imageFit: currentImageFit,
+            imageAspectRatio: currentImageRatio,
             imageConfigured: true,
+            isTempImage: false,
             updatedAt: Date.now()
           });
 
-          // Firestore 1MB上限対策：保存直前に必ず徹底クレンジングを実行！
           const safeCp = cleanseMasterData(cpData);
           const safeWm = cleanseMasterData(wmData);
 
@@ -19298,12 +19761,15 @@
           window.worksMasterData = safeWm;
 
           const previewImg = document.getElementById('work-detail-img-preview');
-          if (previewImg) previewImg.src = mainImg || window.NO_IMAGE_PLACEHOLDER;
-          alert('✅ 画質最適化＆セーブ保護を完了してお品書きに反映しました！');
+          if (previewImg) previewImg.src = resolveDisplayImg(finalMain) || window.NO_IMAGE_PLACEHOLDER;
+          alert('✅ クラウド保存を完了し、POS＆お品書きへ即時反映しました！');
         }
 
         if (typeof window.renderCatalogView === 'function') {
           window.renderCatalogView();
+        }
+        if (typeof renderAll === 'function') {
+          renderAll();
         }
         openWorkImageSelectorModal(pId, currentSelectorTargetSlot);
       } catch (err) {

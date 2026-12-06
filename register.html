@@ -906,6 +906,7 @@
       persistentLocalCache,
       persistentMultipleTabManager,
       doc,
+      getDoc,
       onSnapshot,
       setDoc,
       runTransaction
@@ -1569,9 +1570,41 @@
         scheduleRender();
       });
 
+      const _regCloudImgInFlight = new Set();
+      async function hydrateRegisterCloudImages() {
+        if (typeof window.collectCloudImageDocIds !== 'function') return;
+        const docIds = window.collectCloudImageDocIds(window.worksMasterData, window.customProductsData);
+        const missing = docIds.filter(id => id && !window.MOAI_CLOUD_IMAGE_MAP[id] && !_regCloudImgInFlight.has(id));
+        if (missing.length === 0) return;
+        missing.forEach(id => _regCloudImgInFlight.add(id));
+        let loaded = 0;
+        await Promise.all(missing.map(async (docId) => {
+          try {
+            const snap = await getDoc(doc(db, "settings", docId));
+            if (snap.exists()) {
+              const d = snap.data() || {};
+              if (d.dataUrl) {
+                window.MOAI_CLOUD_IMAGE_MAP[docId] = d.dataUrl;
+                window.MOAI_CLOUD_IMAGE_META[docId] = { name: d.name || '', productId: d.productId || '', updatedAt: d.updatedAt || 0 };
+                loaded++;
+              }
+            }
+          } catch (e) {
+            console.warn('Register cloud image fetch error:', docId, e);
+          } finally {
+            _regCloudImgInFlight.delete(docId);
+          }
+        }));
+        if (loaded > 0) {
+          invalidateMasterCache();
+          scheduleRender();
+        }
+      }
+
       onSnapshot(doc(db, "settings", "custom_products"), (snap) => {
         if (snap.exists()) {
           window.customProductsData = snap.data() || {};
+          hydrateRegisterCloudImages();
           invalidateMasterCache();
           saveMasterCache();
           scheduleRender();
@@ -1581,6 +1614,7 @@
       onSnapshot(doc(db, "settings", "works_master"), (snap) => {
         if (snap.exists()) {
           window.worksMasterData = snap.data() || {};
+          hydrateRegisterCloudImages();
           invalidateMasterCache();
           saveMasterCache();
           scheduleRender();

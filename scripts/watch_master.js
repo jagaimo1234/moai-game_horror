@@ -113,11 +113,11 @@ if (fs.existsSync(KURIMA_DIR)) {
         });
       }, 1500);
 
-      // 画像配置後、30秒間追加がなければ自動で GitHub にプッシュ（恒久保存）
+      // 画像配置後、15秒間追加がなければ自動で GitHub にプッシュ（恒久保存）
       if (autoGitPushTimer) clearTimeout(autoGitPushTimer);
       autoGitPushTimer = setTimeout(() => {
         console.log('🚀 [OMOAI Watcher] 画像更新が安定したため、自動で GitHub にプッシュします...');
-        const gitCmd = 'git add data.js images/ && git commit -m "auto(sync): 画像自動同期 (OMOAI Watcher)" && git push origin dev-escort-npc && git push origin HEAD:main';
+        const gitCmd = 'git add data.js images/kurima/ && git commit -m "auto(sync): 画像自動同期 (OMOAI Watcher)" && git push origin HEAD:main';
         exec(gitCmd, { cwd: ROOT_DIR }, (err, stdout, stderr) => {
           if (err) {
             console.warn('⚠️ 自動プッシュ保留 (差分なし、またはネットワーク等):', err.message);
@@ -125,7 +125,7 @@ if (fs.existsSync(KURIMA_DIR)) {
             console.log('🎉 [OMOAI Watcher] GitHub Pagesへの自動プッシュが完了しました！');
           }
         });
-      }, 30 * 1000);
+      }, 15 * 1000);
     });
     console.log('👀 [OMOAI Watcher] images/kurima/ のローカル変更監視を開始しました');
   } catch (err) {

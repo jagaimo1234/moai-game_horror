@@ -3702,9 +3702,40 @@ ${variantSelectorHtml}
     let currentEditingProductId = null;
     let unsubscribeEventInventory = null;
 
+    const _catalogCloudImgInFlight = new Set();
+    async function hydrateCatalogCloudImages() {
+      if (typeof window.collectCloudImageDocIds !== 'function') return;
+      const docIds = window.collectCloudImageDocIds(window.worksMasterData, window.customProductsData);
+      const missing = docIds.filter(id => id && !window.MOAI_CLOUD_IMAGE_MAP[id] && !_catalogCloudImgInFlight.has(id));
+      if (missing.length === 0) return;
+      missing.forEach(id => _catalogCloudImgInFlight.add(id));
+      let loaded = 0;
+      await Promise.all(missing.map(async (docId) => {
+        try {
+          const snap = await getDoc(doc(db, "settings", docId));
+          if (snap.exists()) {
+            const d = snap.data() || {};
+            if (d.dataUrl) {
+              window.MOAI_CLOUD_IMAGE_MAP[docId] = d.dataUrl;
+              window.MOAI_CLOUD_IMAGE_META[docId] = { name: d.name || '', productId: d.productId || '', updatedAt: d.updatedAt || 0 };
+              loaded++;
+            }
+          }
+        } catch (err) {
+          console.warn("Catalog cloud image fetch error:", docId, err);
+        } finally {
+          _catalogCloudImgInFlight.delete(docId);
+        }
+      }));
+      if (loaded > 0) {
+        window.scheduleBuildViews();
+      }
+    }
+
     // Listen to works_master (POS variations & master metadata)
     onSnapshot(doc(db, "settings", "works_master"), (docSnap) => {
       window.worksMasterData = docSnap.exists() ? docSnap.data() : {};
+      hydrateCatalogCloudImages();
       window.scheduleBuildViews();
       updateAllDescriptions();
     }, (error) => {
@@ -3790,6 +3821,7 @@ ${variantSelectorHtml}
     // Listen to custom (in-dev) products
     onSnapshot(doc(db, "settings", "custom_products"), (docSnap) => {
       if (docSnap.exists()) window.customProductsData = docSnap.data();
+      hydrateCatalogCloudImages();
       window.scheduleBuildViews();
     });
 

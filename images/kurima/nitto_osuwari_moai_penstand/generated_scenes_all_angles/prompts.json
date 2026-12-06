@@ -1,0 +1,17 @@
+{
+  "tool": "built-in image_gen",
+  "jobs": [
+    "151720_001",
+    "151737_002",
+    "151747_003",
+    "151805_004",
+    "151818_005",
+    "151829_006",
+    "151852_007",
+    "151900_008"
+  ],
+  "prompts": {
+    "office": "Directly edit the ONE supplied original photograph into a single unified photorealistic lifestyle product photograph. This specific photograph determines the product's camera angle and pose: preserve that exact view, including side/three-quarter angles; DO NOT default to a front view. Preserve faithfully the actual seated gray Moai pen stand's silhouette, face, proportions, hands/feet, black sculpted knitted ribbed sweater, red heart, subtle original fine sandy surface texture and print traces. Do not exaggerate texture, invent details, smooth, sharpen, redesign or make CGI. Preserve the original inserted pens/tools and their arrangement. REMOVE the square stone coaster/display tile entirely; product sits directly on the new desk surface with convincing contact shadow. If a human hand is holding it, remove the hand and set the product naturally on the desk while preserving its original viewing angle, no invented parts. Background, lighting and shadows must form one coherent photograph, no pasted edges. Portrait 4:5, complete object including pens visible, product about 60 percent of frame height. No added text. Environment: ordinary Japanese company office desk, light wood tabletop, monitor and keyboard behind to one side, simple notebook, blurred office furniture and neutral partitions, natural soft daylight. Understated everyday real office, not luxury showroom. Adapt background perspective to original viewing angle.",
+    "home": "Directly edit the ONE supplied original photograph into a single unified photorealistic lifestyle product photograph. This specific photograph determines the product's camera angle and pose: preserve that exact view, including side/three-quarter angles; DO NOT default to a front view. Preserve faithfully the actual seated gray Moai pen stand's silhouette, face, proportions, hands/feet, black sculpted knitted ribbed sweater, red heart, subtle original fine sandy surface texture and print traces. Do not exaggerate texture, invent details, smooth, sharpen, redesign or make CGI. Preserve the original inserted pens/tools and their arrangement. REMOVE the square stone coaster/display tile entirely; product sits directly on the new desk surface with convincing contact shadow. If a human hand is holding it, remove the hand and set the product naturally on the desk while preserving its original viewing angle, no invented parts. Background, lighting and shadows must form one coherent photograph, no pasted edges. Portrait 4:5, complete object including pens visible, product about 60 percent of frame height. No added text. Environment: ordinary Japanese home's wooden writing desk, sheer curtains and gentle window daylight, a modest small green plant and a book off to the side, pale wall, understated domestic furniture softly blurred. Natural unpretentious lived-in home interior, no luxury showroom. Adapt background perspective to original viewing angle."
+  }
+}

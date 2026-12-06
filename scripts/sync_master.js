@@ -81,7 +81,25 @@ function decodeFirestoreDoc(docJson) {
 
 function isImageOrMedia(file) {
   const ext = path.extname(file).toLowerCase();
-  return ['.jpg', '.jpeg', '.png', '.webp', '.mp4'].includes(ext);
+  return ['.jpg', '.jpeg', '.png', '.webp', '.jfif', '.gif', '.mp4', '.mov'].includes(ext);
+}
+
+// サブフォルダ（例: studio/edited_20261206/ など）も含めて再帰的に画像・動画を収集
+function collectMediaRecursive(dirPath, relPrefix) {
+  const results = [];
+  if (!fs.existsSync(dirPath)) return results;
+  const entries = fs.readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue;
+    const full = path.join(dirPath, entry.name);
+    const rel = `${relPrefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      results.push(...collectMediaRecursive(full, rel));
+    } else if (isImageOrMedia(entry.name)) {
+      results.push(rel);
+    }
+  }
+  return results;
 }
 
 async function main() {
@@ -172,6 +190,48 @@ async function main() {
         }
       }
     });
+
+    // クラウド即時保存された cloudimg:// 画像もローカル studio フォルダへバックアップ同期
+    const cloudRefs = new Set();
+    const scanCloudRefs = (val) => {
+      if (!val) return;
+      if (typeof val === 'string' && val.startsWith('cloudimg://')) {
+        cloudRefs.add(val.slice('cloudimg://'.length).trim());
+      } else if (Array.isArray(val)) {
+        val.forEach(scanCloudRefs);
+      }
+    };
+    scanCloudRefs(worksMaster[posId]?.image);
+    scanCloudRefs(worksMaster[posId]?.images);
+    scanCloudRefs(worksMaster[posId]?.uploadedImages);
+    scanCloudRefs(worksMaster[posId]?.catalogGroupImage);
+    scanCloudRefs(worksMaster[posId]?.catalogGroupImages);
+    scanCloudRefs(customProducts[posId]?.image);
+    scanCloudRefs(customProducts[posId]?.images);
+    if (Array.isArray(worksMaster[posId]?.variants)) {
+      worksMaster[posId].variants.forEach(v => {
+        scanCloudRefs(v?.image);
+        scanCloudRefs(v?.images);
+      });
+    }
+    for (const docId of cloudRefs) {
+      if (!docId || docId.includes('/') || docId.includes('..')) continue;
+      const alreadyExists = ['webp', 'jpg', 'png'].some(ext => fs.existsSync(path.join(studioFolder, `${docId}.${ext}`)));
+      if (alreadyExists) continue;
+      const imgDoc = await fetchJson(`${FIRESTORE_BASE}/${encodeURIComponent(docId)}`);
+      const decoded = decodeFirestoreDoc(imgDoc);
+      const dUrl = decoded?.dataUrl;
+      if (typeof dUrl === 'string' && dUrl.startsWith('data:image/')) {
+        const m = dUrl.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+        if (m) {
+          const rawExt = m[1].toLowerCase();
+          const ext = rawExt.includes('png') ? 'png' : (rawExt.includes('webp') ? 'webp' : 'jpg');
+          const outPath = path.join(studioFolder, `${docId}.${ext}`);
+          fs.writeFileSync(outPath, Buffer.from(m[2], 'base64'));
+          console.log(`   ☁️ クラウドUP画像をローカル同期: images/kurima/${posId}/studio/${docId}.${ext}`);
+        }
+      }
+    }
 
     if (created) {
       const name = worksMaster[posId]?.name || customProducts[posId]?.name || posId;
@@ -272,14 +332,31 @@ async function main() {
     }
   }
 
-  // 4. ローカル内の全作品フォルダの raw / studio 画像アセット辞書を更新
+  // 4. ローカル内の全作品フォルダの raw / studio 画像アセット辞書を更新（サブフォルダ・直下画像も再帰スキャン！）
   const workAssets = {};
   for (const posId of subDirs) {
     const itemFolder = path.join(KURIMA_DIR, posId);
     const rawDir = path.join(itemFolder, 'raw');
     const studioDir = path.join(itemFolder, 'studio');
-    const rawFiles = fs.existsSync(rawDir) ? fs.readdirSync(rawDir).filter(isImageOrMedia).map(f => `images/kurima/${posId}/raw/${f}`) : [];
-    const studioFiles = fs.existsSync(studioDir) ? fs.readdirSync(studioDir).filter(isImageOrMedia).map(f => `images/kurima/${posId}/studio/${f}`) : [];
+    const rawFiles = collectMediaRecursive(rawDir, `images/kurima/${posId}/raw`);
+    const studioFiles = collectMediaRecursive(studioDir, `images/kurima/${posId}/studio`);
+
+    // 作品フォルダ直下に置かれた画像も studio 候補として拾う（raw / studio 以外の任意のサブフォルダも含む）
+    const directEntries = fs.existsSync(itemFolder)
+      ? fs.readdirSync(itemFolder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name, 'ja'))
+      : [];
+    for (const entry of directEntries) {
+      if (entry.name.startsWith('.') || entry.name === 'raw' || entry.name === 'studio') continue;
+      const full = path.join(itemFolder, entry.name);
+      const rel = `images/kurima/${posId}/${entry.name}`;
+      if (entry.isDirectory()) {
+        const nested = collectMediaRecursive(full, rel);
+        nested.forEach(p => { if (!studioFiles.includes(p)) studioFiles.push(p); });
+      } else if (isImageOrMedia(entry.name)) {
+        if (!studioFiles.includes(rel)) studioFiles.push(rel);
+      }
+    }
+
     if (rawFiles.length > 0 || studioFiles.length > 0) {
       workAssets[posId] = { raw: rawFiles, studio: studioFiles };
     }
