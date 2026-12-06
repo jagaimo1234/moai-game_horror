@@ -80,7 +80,10 @@ function decodeFirestoreDoc(docJson) {
 }
 
 function isImageOrMedia(file) {
-  const ext = path.extname(file).toLowerCase();
+  const lower = String(file || '').toLowerCase();
+  // 中間生成のマスク・切り抜き・境界チェック・背景単体画像は候補から除外
+  if (/(?:_mask|_cutout|_background|boundary_check)\.(png|jpg|jpeg|webp)$/i.test(lower)) return false;
+  const ext = path.extname(lower);
   return ['.jpg', '.jpeg', '.png', '.webp', '.jfif', '.gif', '.mp4', '.mov'].includes(ext);
 }
 

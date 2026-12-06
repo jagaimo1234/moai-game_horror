@@ -1990,7 +1990,7 @@
           </div>
 
           <!-- Section 2: 画像プール・ライブラリ -->
-          <div style="background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:16px; flex:1; display:flex; flex-direction:column;">
+          <div style="background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:16px; flex-shrink:0; display:flex; flex-direction:column;">
             
             <!-- Library Tabs & Sub-info -->
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
@@ -2028,7 +2028,7 @@
             </div>
 
             <!-- Pool Images Grid -->
-            <div id="image-pool-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:12px; max-height:360px; overflow-y:auto; padding-right:4px;">
+            <div id="image-pool-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows:max-content; align-content:start; gap:14px; max-height:480px; overflow-y:auto; padding:6px 6px 12px 4px;">
               <!-- JS rendered -->
             </div>
 
@@ -19420,36 +19420,39 @@
         const tagText = isCloud ? '☁️ UP済' : (isPending ? '✨ 未保存' : (isRaw ? 'RAW' : 'Studio'));
         const tagColor = isCloud ? '#2ecc71' : (isPending ? '#ffd166' : (isRaw ? '#ff9f1c' : '#70d6ff'));
 
+        const safeTitle = filename.replace(/"/g, '&quot;');
         return `
-          <div onclick="inspectPoolByIndex(${idx})" ondblclick="togglePoolByIndex(${idx})" style="cursor:pointer; position:relative; aspect-ratio:1; border-radius:10px; overflow:hidden; border:2px solid ${isInspected ? '#00d2ff' : (isSelected ? 'rgba(0,210,255,0.6)' : 'rgba(255,255,255,0.12)')}; outline:${isInspected ? '3px solid #00d2ff' : 'none'}; outline-offset:1px; background:#0a0c10; box-shadow:${isInspected ? '0 0 18px rgba(0,210,255,0.85)' : (isSelected ? '0 0 10px rgba(0,210,255,0.3)' : 'none')}; transform:${isInspected ? 'scale(1.02)' : 'scale(1)'}; transition:all 0.2s;" title="クリックで拡大プレビュー、ダブルクリックで追加/除外">
-            <img src="${displayUrl}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
-            
-            <!-- Inspected / Type Tag -->
-            ${isInspected ? `
-              <div style="position:absolute; top:6px; left:6px; background:#00d2ff; color:#000; font-size:9px; font-weight:bold; border-radius:4px; padding:2px 6px; box-shadow:0 2px 6px rgba(0,0,0,0.7); z-index:2;">
-                🔍 拡大表示中
-              </div>
-            ` : `
-              <div style="position:absolute; top:6px; left:6px; background:rgba(0,0,0,0.78); color:${tagColor}; font-size:9px; padding:2px 5px; border-radius:4px; font-weight:bold;">
-                ${tagText}
-              </div>
-            `}
-
-            <!-- Right Top Add/Remove Badge -->
-            <div onclick="togglePoolByIndex(${idx}, event)" style="position:absolute; top:6px; right:6px; z-index:2; cursor:pointer;" title="${isSelected ? 'お品書きから除外' : 'お品書きに追加'}">
-              ${isSelected ? `
-                <div style="background:var(--accent); color:#000; font-size:10px; font-weight:bold; border-radius:12px; padding:2px 7px; box-shadow:0 2px 6px rgba(0,0,0,0.6); display:flex; align-items:center; gap:2px;">
-                  ✓ 選択中
+          <div onclick="inspectPoolByIndex(${idx})" ondblclick="togglePoolByIndex(${idx})" style="cursor:pointer; display:flex; flex-direction:column; border-radius:10px; overflow:hidden; border:2px solid ${isInspected ? '#00d2ff' : (isSelected ? 'rgba(0,210,255,0.65)' : 'rgba(255,255,255,0.14)')}; box-shadow:${isInspected ? '0 0 14px rgba(0,210,255,0.75)' : (isSelected ? '0 0 8px rgba(0,210,255,0.25)' : '0 2px 6px rgba(0,0,0,0.35)')}; background:#0e111a; transition:border-color 0.15s, box-shadow 0.15s;" title="クリックで拡大プレビュー、ダブルクリックで追加/除外">
+            <div style="position:relative; width:100%; height:145px; background:#0a0c10; overflow:hidden; flex-shrink:0;">
+              <img src="${displayUrl}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
+              
+              <!-- Left Top: Inspected / Type Tag -->
+              ${isInspected ? `
+                <div style="position:absolute; top:5px; left:5px; background:#00d2ff; color:#000; font-size:9px; font-weight:bold; border-radius:4px; padding:2px 5px; box-shadow:0 2px 6px rgba(0,0,0,0.7); z-index:2; line-height:1.2;">
+                  🔍 拡大
                 </div>
               ` : `
-                <div style="background:rgba(0,0,0,0.75); border:1px solid rgba(255,255,255,0.4); color:#fff; font-size:10px; font-weight:bold; border-radius:12px; padding:2px 7px; box-shadow:0 2px 6px rgba(0,0,0,0.6); display:flex; align-items:center; gap:2px;">
-                  ＋ 追加
+                <div style="position:absolute; top:5px; left:5px; background:rgba(0,0,0,0.78); color:${tagColor}; font-size:9px; padding:2px 5px; border-radius:4px; font-weight:bold; line-height:1.2;">
+                  ${tagText}
                 </div>
               `}
+
+              <!-- Right Top: Add/Remove Badge -->
+              <div onclick="togglePoolByIndex(${idx}, event)" style="position:absolute; top:5px; right:5px; z-index:2; cursor:pointer;" title="${isSelected ? 'お品書きから除外' : 'お品書きに追加'}">
+                ${isSelected ? `
+                  <div style="background:var(--accent); color:#000; font-size:10px; font-weight:bold; border-radius:12px; padding:2px 7px; box-shadow:0 2px 6px rgba(0,0,0,0.6); line-height:1.2;">
+                    ✓ 採用
+                  </div>
+                ` : `
+                  <div style="background:rgba(0,0,0,0.78); border:1px solid rgba(255,255,255,0.45); color:#fff; font-size:10px; font-weight:bold; border-radius:12px; padding:2px 7px; box-shadow:0 2px 6px rgba(0,0,0,0.6); line-height:1.2;">
+                    ＋ 追加
+                  </div>
+                `}
+              </div>
             </div>
 
-            <!-- Filename Bar -->
-            <div style="position:absolute; bottom:0; inset-x:0; background:linear-gradient(transparent, rgba(0,0,0,0.88)); font-size:9px; color:${isInspected ? '#00d2ff' : '#ddd'}; font-weight:${isInspected ? 'bold' : 'normal'}; padding:8px 6px 4px 6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center;">
+            <!-- Filename Bar (below image so it never covers the photo) -->
+            <div style="padding:5px 7px; background:#141824; border-top:1px solid rgba(255,255,255,0.06); font-size:10px; color:${isInspected ? '#00d2ff' : '#ccc'}; font-weight:${isInspected ? 'bold' : 'normal'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center;" title="${safeTitle}">
               ${filename}
             </div>
           </div>
