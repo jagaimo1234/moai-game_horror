@@ -511,11 +511,22 @@ const MASTER_PRODUCTS = [
 ];
 
 const EVENTS = {
+  osakahmj20261212: {
+    label: '大阪HMJ 12月',
+    fullName: "HandMade In Japan Fes' 大阪",
+    isMarche: true,
+    defaultStatus: 'public',
+    date: '2026-12-12',
+    location: 'インテックス大阪 E-94',
+    products: [
+      ...MASTER_PRODUCTS
+    ]
+  },
   sapporo2026: {
     label: 'モノヴィレ',
     fullName: 'サッポロ モノ ヴィレッジ 2026 秋',
     isMarche: true,
-    defaultStatus: 'public',
+    defaultStatus: 'hidden',
     date: '2026-11-22',
     location: '大和ハウス プレミストドーム J-540',
     products: [
@@ -585,8 +596,8 @@ const EVENTS = {
   }
 };
 
-// デフォルトで最初に選択されるイベント（サッポロ モノ ヴィレッジ）
-const DEFAULT_EVENT = 'sapporo2026';
+// デフォルトで最初に選択されるイベント（HandMade In Japan Fes' 大阪）
+const DEFAULT_EVENT = 'osakahmj20261212';
 
 // 全ての作品に自動でidを付与（画像パスから生成）
 function assignIds(list) {
