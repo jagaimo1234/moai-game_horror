@@ -5808,8 +5808,8 @@ ${variantSelectorHtml}
       if (avatar) avatar.src = p.image || p.optimizedCover || 'images/dev_placeholder.gif';
       if (name) name.textContent = p.name ? p.name.replace(/\n/g, ' ') : 'モアイ';
 
-      // 初回チャット時、モアイ側からキャラクター個性全開のお誘いメッセージを1通自動送信
-      if (!chats[activeChatMoaiId] || chats[activeChatMoaiId].length === 0) {
+      // 初回チャット時（まだユーザー発言が無い場合も最新の大阪HMJ仕様に更新）、モアイ側からキャラクター個性全開のお誘いメッセージを1通自動送信
+      if (!chats[activeChatMoaiId] || chats[activeChatMoaiId].length === 0 || (chats[activeChatMoaiId].length === 1 && chats[activeChatMoaiId][0].sender === 'moai')) {
         chats[activeChatMoaiId] = [{
           sender: 'moai',
           text: getMoaiFirstGreeting(p),
@@ -5818,6 +5818,9 @@ ${variantSelectorHtml}
         saveState();
       }
 
+      if (typeof renderQuickRepliesForProduct === 'function') {
+        renderQuickRepliesForProduct(p);
+      }
       renderChatMessages();
 
       if (modal) modal.classList.add('active');
@@ -5941,21 +5944,21 @@ ${variantSelectorHtml}
 
       const usage = getDailyGeminiUsage();
       if (usage.count >= GEMINI_MAX_DAILY) {
-        return "本日のAIモアイとおしゃべりできる回数（5/5回）に達しました🗿 明日また話しかけてね！HandMade In Japan Fes' 大阪（インテックス大阪 E-94）で待ってるよ✨";
+        return "本日のAIモアイとおしゃべりできる回数（5/5回）に達しました🗿 明日また話しかけてね！大阪HMJ【インテックス大阪 E-94】で待ってるで✨";
       }
 
-      const hitokoto = (window.MOAI_HITOKOTO_DICT && window.MOAI_HITOKOTO_DICT[product.id]) || '';
+      const hitokoto = (window.getMoaiHitokoto && window.getMoaiHitokoto(product)) || '';
       const prompt = `あなたはハンドメイド作家「金沢モア太郎」が制作したモアイ作品「${(product.name || 'モアイ').replace(/\n/g, ' ')}」です。
 一言設定: 「${hitokoto}」
 説明: 「${(product.desc || '').slice(0, 80)}」
-出展イベント: HandMade In Japan Fes' 大阪（12/12〜13）
+出展イベント: HandMade In Japan Fes' 大阪（2026年12月12日・13日）
 出展場所: インテックス大阪【ブース E-94】
 ユーザーはあなたに興味を持って話しかけてきたお客さんです。
 【厳格な返答ルール】
 ・必ず文末や文中にモアイ絵文字「🗿」をつけてください。
-・作品の個性や外見（タンクトップ、ハイレグ、飲むヨーグルト、ももひき、含み損など）を活かした愛嬌・シュールさのある口調で返答してください。
-・大阪HMJの熱気や、インテックス大阪のブースE-94で直接会えるのを楽しみにしていることを伝えてください。
-・2〜3行（最大75文字以内）で簡潔かつテンポよく返答してください。
+・作品の見た目・設定（ニットのMサイズ＝モアイサイズ、肌着、ももひき、ハイレグ、含み損、飲むヨーグルト、いちごミルク、リーゼントお香、筋肉など）を活かしたユーモアたっぷりの口調で返答してください。
+・少し大阪ノリやボケ・ツッコミ要素を交えつつ、インテックス大阪 E-94 で直接会えるのを楽しみにしていることを伝えてください。
+・2〜3行（最大80文字以内）で簡潔かつテンポよく返答してください。
 
 お客さん: 「${userText.slice(0, 40)}」
 モアイの返答:`;
@@ -5969,7 +5972,7 @@ ${variantSelectorHtml}
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: {
-              maxOutputTokens: 90,
+              maxOutputTokens: 95,
               temperature: 0.85
             }
           })
@@ -5987,21 +5990,64 @@ ${variantSelectorHtml}
       return null;
     }
 
-    
-    // ===== 大阪HMJ キャラクター別 性格判定ヘルパー =====
+    // ===== 大阪HMJ2026 全30作品 キャラクター別 性格判定ヘルパー =====
     function getMoaiPersonalityType(p) {
       if (!p) return 'default';
       const id = (p.id || '').toLowerCase();
       const name = (p.name || '').toLowerCase();
 
+      // Exact ID matches first (prevents variant / substring collisions!)
+      const exactMap = {
+        'nitto_osuwari_moai_penstand': 'nitto',
+        'osuwari_moai_pen': 'osuwari',
+        'osuwari_moai_pen__variant_group': 'tanktop_osuwari',
+        'moai_lure_stand': 'lure',
+        'dot_osuwari_keyholder': 'dot_cute',
+        'moai_giveup': 'giveup',
+        'moai_loscut': 'loscut',
+        'moai_highleg': 'highleg',
+        'macho_moai_keyholder': 'macho_key',
+        'moai_robo_mk2_gray': 'robo_gray',
+        'moai_robo_mk2_blue': 'robo_blue',
+        'moai_robo_mk2_pink': 'robo_pink',
+        'moai_robo_stand': 'robo_stand',
+        'moai_robo_yogurt_lover': 'yogurt',
+        'moai_robo_strawmilk': 'strawmilk',
+        'nomidakure_moai_robo': 'nomidakure',
+        'keychain': 'cartridge',
+        'glasses_stand': 'glasses',
+        'glasses_stand__variant_group': 'tanktop_glasses',
+        'macho_moai_pen': 'macho',
+        'tegotae_moai_pen': 'tegotae',
+        'positive_moai_pen': 'positive',
+        'nukayorokobi_moai_pen': 'nukayorokobi',
+        'moai_incense': 'incense',
+        'kangaeru_moai': 'kangaeru',
+        'dev_1777653497790': 'mini_osuwari',
+        'doyagao_moai': 'doyagao',
+        'doyagao_moai__variant_group': 'momohiki',
+        'yatta_moai': 'yatta',
+        'tasogare_moai': 'tasogare'
+      };
+      if (exactMap[id]) return exactMap[id];
+
+      // Keyword fallbacks (ordered most-specific first)
+      if (id.includes('nitto') || name.includes('ニット')) return 'nitto';
       if (id.includes('highleg') || name.includes('ハイレグ')) return 'highleg';
       if (id.includes('loscut') || name.includes('うなだれ') || name.includes('ロスカット') || name.includes('含み損')) return 'loscut';
       if (id.includes('giveup') || name.includes('あきらめ')) return 'giveup';
-      if (id.includes('dot') || name.includes('ドット')) return 'dot_cute';
-      if (id.includes('keychain') || name.includes('カートリッジ')) return 'cartridge';
+      if (id.includes('nukayorokobi') || name.includes('ぬか喜び')) return 'nukayorokobi';
+      if (id.includes('nomidakure') || name.includes('のみだくれ') || name.includes('飲みだくれ')) return 'nomidakure';
+      if (id.includes('strawmilk') || name.includes('strawmilk') || name.includes('いちご')) return 'strawmilk';
+      if (id.includes('keychain') || id.includes('cartridge') || name.includes('カートリッジ')) return 'cartridge';
       if (id.includes('yogurt') || name.includes('ヨーグルト')) return 'yogurt';
       if (id.includes('robo_stand') || name.includes('専用スタンド')) return 'robo_stand';
-      if (id.includes('robo') || name.includes('ロボ')) return 'robo';
+      if (id.includes('robo_mk2_blue') || name.includes('blue edition')) return 'robo_blue';
+      if (id.includes('robo_mk2_pink') || name.includes('pink edition')) return 'robo_pink';
+      if (id.includes('robo') || name.includes('ロボ')) return 'robo_gray';
+      if (id.includes('dot') || name.includes('ドット')) return 'dot_cute';
+      if (id.includes('mini') || name.includes('ミニおすわり')) return 'mini_osuwari';
+      if (id.includes('lure') || name.includes('ルアー') || name.includes('釣り')) return 'lure';
       if (id.includes('tanktop') || id.includes('hadagi') || name.includes('タンクトップ') || name.includes('肌着')) {
         if (id.includes('glasses') || name.includes('メガネ')) return 'tanktop_glasses';
         return 'tanktop_osuwari';
@@ -6022,215 +6068,833 @@ ${variantSelectorHtml}
       if (id.includes('tasogare') || name.includes('黄昏')) return 'tasogare';
       if (id.includes('yatta') || name.includes('やったー') || name.includes('やった')) return 'yatta';
       if (id.includes('incense') || name.includes('お香') || name.includes('番長') || name.includes('リーゼント')) return 'incense';
-      if (id.includes('lure') || name.includes('ルアー') || name.includes('釣り')) return 'lure';
-      
+
       return 'default';
     }
 
-    // 各モアイの初回アプローチメッセージ（HandMade In Japan Fes' 大阪 E-94へ全力でお誘い！）
+    // キャラクター別 サプライズ告白アタック文言（大阪HMJ特化）
+    function getMoaiAttackLine(p) {
+      const type = getMoaiPersonalityType(p);
+      const map = {
+        nitto: '「寒くてセーター着てるんですわ…🗿🧶<br>インテックス大阪 E-94 で、Mサイズの俺に会ってくれへん？」',
+        osuwari: '「お隣、空いてますか？🗿🪑<br>インテックス大阪 E-94 でちょこんとお座りして待ってます！」',
+        tanktop_osuwari: '「12月の南港でも肌着1枚で気合い十分やで！🗿🎽<br>インテックス大阪 E-94 で抱っこして温めて〜！」',
+        lure: '「フッ…君という大物にロックオンしたぜ🎣🗿<br>インテックス大阪 E-94 の水域で待ってるからな！」',
+        dot_cute: '「ピコピコッ！8ビットの世界から猛アタック👾❤️<br>インテックス大阪 E-94 でカバンに装備してな！」',
+        giveup: '「もう何もかも諦めたけど…君への『いいね』だけは諦められへんかった…🏳️🗿<br>E-94 の端っこで寝そべって待ってます…」',
+        loscut: '「チャート真っ赤で心折れそうやねん…📉🗿<br>お願い、インテックス大阪 E-94 で俺を救済してくれへん？」',
+        highleg: '「ちょっと、私の美脚から目が離せないんでしょ？🩱💋<br>インテックス大阪 E-94 で脚組んで待ってるわよ♡」',
+        macho_key: '「フンッ！ちっちゃくても大胸筋は本物や！💪🔑<br>インテックス大阪 E-94 で君の鍵を守る準備バッチリやで！」',
+        robo_gray: '「ターゲット捕捉！重厚メカモアイ発進準備完了🤖⚡<br>パイロットよ、インテックス大阪 E-94 へ急行せよ！」',
+        robo_blue: '「クールな蒼き機体、君との同調率100%を検知🤖💙<br>インテックス大阪 E-94 で静かに待機しているぞ。」',
+        robo_pink: '「かわいいは正義🌸 でも可動域はガチやで！🤖💖<br>インテックス大阪 E-94 で一番目立って待ってるな！」',
+        robo_stand: '「主役じゃないけど…君のことも全力で支えたいねん🏗️🗿<br>インテックス大阪 E-94 で踏ん張って待ってます！」',
+        yogurt: '「ピピピッ！飲むヨーグルト充填120%！🤖🥛<br>インテックス大阪 E-94 で乳酸菌乾杯しよぜ相棒！」',
+        strawmilk: '「見た目メカやけど心はいちごミルクみたいに甘いんやで🍓🤖<br>インテックス大阪 E-94 で甘党トークしよな！」',
+        nomidakure: '「うぃ〜🍶 ヨーグルトでええ気分や〜…<br>インテックス大阪 E-94 で一緒にくだ巻こやぁ〜🤖🍺」',
+        cartridge: '「カセット差し込んで俺とレトロ冒険せえへん？🎮🕹️<br>インテックス大阪 E-94 でセーブデータ作って待ってるで！」',
+        glasses: '「おや、メガネの置き場所にお困りでは？👓🗿<br>インテックス大阪 E-94 にて丁重にお預かりいたします。」',
+        tanktop_glasses: '「冬の海風？タンクトップと胸筋で完全ブロックや！👓💪<br>インテックス大阪 E-94 で君のメガネを死守するぜ！」',
+        macho: '「パワーッッッ！！大胸筋が君を呼んでるぜ！💪🔥<br>インテックス大阪 E-94 でペンごと抱きしめたる！」',
+        tegotae: '「グッ…今、君との運命に確かな『手応え』を感じたぜ✊🗿<br>インテックス大阪 E-94 で拳を合わせよう！」',
+        positive: '「おっす！君なら今日を最高の一日にできるッ！🔥🗿<br>インテックス大阪 E-94 で魂のハチマキ巻いて応援するで！」',
+        nukayorokobi: '「えっ…まさか見てくれてる！？いや、またぬか喜びかも…🎄🗿<br>お願い、インテックス大阪 E-94 にほんまに来てな…？」',
+        incense: '「オゥオゥ！リーゼント番長からの直々のお誘いだぜ🚬🗿<br>インテックス大阪 E-94 で極上の香り焚いて待ってるぜ！」',
+        kangaeru: '「ふむ…君と会うべき理由を3時間熟考し終えた🤔🐙<br>結論：インテックス大阪 E-94 で議論の続きをしよう。」',
+        mini_osuwari: '「ちっちゃいから見逃さんといてな〜！🎒💕<br>インテックス大阪 E-94 で君のポケットに入りたくてウズウズしてるで！」',
+        doyagao: '「ふっ…この圧倒的ドヤ顔に勝てる奴おる？😏🗿<br>インテックス大阪 E-94 で一番ドヤって待ってるぜ！」',
+        momohiki: '「ニット派は足元スースーやろ？俺はももひき完全防備や😏🩳<br>インテックス大阪 E-94 でドヤ顔見せつけたんで！」',
+        yatta: '「やったーーー！！目が合ったーーー！！🙌🗿<br>インテックス大阪 E-94 で両手広げて万歳して待ってるで！」',
+        tasogare: '「南港の海、夕暮れ時がきれいなんやろなぁ…🗿🌇<br>歩き疲れたらインテックス大阪 E-94 で一緒に黄昏れへん？」'
+      };
+      return map[type] || "「……ずっとあなたを見ていました🗿❤️<br>HandMade In Japan Fes' 大阪（インテックス大阪 E-94）で待っててもいいですか？」";
+    }
+
+    // 作品別のカスタムクイック返信ボタン定義（使い回しゼロ！各作品のネタに即ツッコミ可能）
+    function getQuickRepliesForProduct(p) {
+      const type = getMoaiPersonalityType(p);
+      const customMap = {
+        nitto: [
+          { label: '🧶 セーターのサイズなんぼ？', text: 'そのセーター、サイズなんぼなんですか？' },
+          { label: '🩳 下半身スースーせんの？', text: '上半身だけで下半身寒ないの？' },
+          { label: '❤️ 胸のハート可愛いね！', text: '胸元の赤いハート可愛いね！' }
+        ],
+        osuwari: [
+          { label: '🥶 服着てへんけど寒ない？', text: '服着てへんけど12月寒ないの？' },
+          { label: '🖊️ ペン何本くらい持てる？', text: '頭にペン何本くらい持てるの？' },
+          { label: '🪑 お隣座っていい？', text: 'デスクのお隣に座ってくれる？' }
+        ],
+        tanktop_osuwari: [
+          { label: '🎽 12月に肌着1枚は寒ない？', text: '12月に肌着1枚は寒ないの？' },
+          { label: '🧶 ニットモアイと仲良いん？', text: 'ニットモアイと仲良いの？' },
+          { label: '💕 抱っこしていい？', text: '会場で抱っこしてもいい？' }
+        ],
+        lure: [
+          { label: '🎣 大阪湾で何が釣れるん？', text: '大阪湾で何が釣れるん？' },
+          { label: '💪 なんで釣りなのにマッチョ？', text: 'なんでルアー立てなのにマッチョなの？' },
+          { label: '🐟 オレを釣ってみな！', text: '大物を釣り上げるコツ教えて！' }
+        ],
+        dot_cute: [
+          { label: '👾 8ビットの世界から来たん？', text: 'ドット絵の世界から来たん？' },
+          { label: '🎒 カバンにつけやすい？', text: 'カバンにつけてお出かけできる？' },
+          { label: '🕹️ 必殺技ある？', text: 'レトロゲームの必殺技ある？' }
+        ],
+        giveup: [
+          { label: '🏳️ なんでそんなに諦めてるん？', text: 'なんでそんなに諦めてるん？' },
+          { label: '🛌 起き上がる気ある？', text: '当日ちゃんと起き上がれる？' },
+          { label: '🫂 励ましてあげよか？', text: 'よしよし、元気出しなよ！' }
+        ],
+        loscut: [
+          { label: '📉 含み損どれくらいなん？', text: '含み損どれくらい抱えてるん？' },
+          { label: '🙏 ナンピン？損切り？', text: '損切りする？ガチホする？' },
+          { label: '📈 次こそ爆益くるで！', text: '次は絶対ストップ高くるよ！' }
+        ],
+        highleg: [
+          { label: '🩱 冬の大阪でハイレグ寒ない？', text: '冬の大阪でハイレグ寒ないの？' },
+          { label: '🦵 脚長すぎひん！？', text: '美脚すぎて脚長すぎひん！？' },
+          { label: '💋 ポーズ決めて！', text: '一番セクシーなポーズ見せて！' }
+        ],
+        macho_key: [
+          { label: '🔑 鍵守ってくれるん？', text: '大事な鍵ちゃんと守ってくれる？' },
+          { label: '🏋️ ちっちゃくても筋肉ガチ？', text: '小さくても筋肉は本物なん？' },
+          { label: '💪 今日の筋トレメニューは？', text: '今日の筋トレメニュー教えて！' }
+        ],
+        robo_gray: [
+          { label: '🤖 どこまで可動するん？', text: '関節ってどれくらい動くの？' },
+          { label: '⚡ パイロットになれる？', text: '僕がパイロットになっていい？' },
+          { label: '🛡️ 必殺技は何なん？', text: 'モアイロボの必殺技は何？' }
+        ],
+        robo_blue: [
+          { label: '💙 クールな性格なん？', text: 'クールなブルー担当なの？' },
+          { label: '🥛 実は甘党ってほんま？', text: '実は乳酸菌や甘いもん好きって本当？' },
+          { label: '🤖 グレーとどっちが強い？', text: 'グレーとピンクと誰がリーダー？' }
+        ],
+        robo_pink: [
+          { label: '🌸 ピンクめちゃ可愛い！', text: 'ピンクカラーめっちゃ可愛いね！' },
+          { label: '⚡ 可愛くても関節ガチ？', text: '可愛い見た目でも可動域ガチなん？' },
+          { label: '🐆 大阪でも目立てる？', text: '大阪のおばちゃんに負けへん存在感？' }
+        ],
+        robo_stand: [
+          { label: '🏗️ 支えるの大変ちゃう？', text: '重いロボ支えるの大変ちゃう？' },
+          { label: '🤖 単体でも飾れる？', text: 'スタンド単体でも飾れるの？' },
+          { label: '👏 縁の下の力持ちえらい！', text: 'いつも支えててえらいね！' }
+        ],
+        yogurt: [
+          { label: '🥛 ミックスジュースvsヨーグルト', text: '大阪ミックスジュースとヨーグルトどっち派？' },
+          { label: '⚡ 腸内環境バッチリ？', text: '飲むヨーグルトでエネルギー満タン？' },
+          { label: '🤖 好きな味は？', text: '何味の飲むヨーグルトが好き？' }
+        ],
+        strawmilk: [
+          { label: '🍓 いちごミルク派なん？', text: 'いちごミルクが動力源なん？' },
+          { label: '💗 見た目と中身のギャップ！', text: 'ゴツいのに甘党なのギャップすご！' },
+          { label: '🥛 ヨーグルト派とはライバル？', text: 'ヨーグルト派とはライバルなん？' }
+        ],
+        nomidakure: [
+          { label: '🍶 何飲んで酔うてるん？', text: '何飲んでそんなに酔うてるん？' },
+          { label: '😵 E-94までちゃんと歩ける？', text: '千鳥足でE-94まで来れるの？' },
+          { label: '🍻 今夜も愚痴聞こうか？', text: '朝まで愚痴聞いたろか？' }
+        ],
+        cartridge: [
+          { label: '🎮 端子フーフーしていい？', text: 'カセットの端子フーフーしていい？' },
+          { label: '📱 本当にゲーム遊べるん？', text: 'これ本当にゲーム遊べるの？' },
+          { label: '🏃 どんなゲームなん？', text: 'ヨーグルトランEXってどんなゲーム？' }
+        ],
+        glasses: [
+          { label: '👓 どんなメガネも似合う？', text: '僕のメガネもかっこよく掛けてくれる？' },
+          { label: '🕶️ サングラスもいける？', text: 'サングラスも預かってくれる？' },
+          { label: '💪 落ちへんように支えてな！', text: '大事なメガネ落とさんといてな！' }
+        ],
+        tanktop_glasses: [
+          { label: '🎽 冬の海風でもタンクトップ？', text: '12月の海風でもタンクトップなん？' },
+          { label: '👓 胸筋とメガネ相性いい？', text: '大胸筋とメガネの相性どう？' },
+          { label: '💪 24時間守ってくれる？', text: '寝てる間もメガネ守ってくれる？' }
+        ],
+        macho: [
+          { label: '💪 胸筋でペン挟めるん？', text: '本当に大胸筋でペン挟めるの？' },
+          { label: '🔥 背筋もすごいの？', text: '背中の筋肉も仕上がってる？' },
+          { label: '🥤 プロテイン何味派？', text: 'おすすめのプロテイン何味？' }
+        ],
+        tegotae: [
+          { label: '✊ 結局、何を掴んだん？', text: 'で、結局何を掴んだん？' },
+          { label: '✨ 大阪HMJの手応えは？', text: '大阪HMJの手応えどう？' },
+          { label: '🤝 運気分けてほしい！', text: 'その手応えパワー分けて！' }
+        ],
+        positive: [
+          { label: '🔥 全力で応援してほしい！', text: '仕事しんどいから全力で応援して！' },
+          { label: '😤 ハチマキ気合い入ってるね！', text: 'そのハチマキめっちゃ気合い入ってるね！' },
+          { label: '💥 大阪でも熱血なん？', text: '大阪の会場でも熱血応援してくれる？' }
+        ],
+        nukayorokobi: [
+          { label: '🎄 今度こそほんまに行くで！', text: 'ぬか喜びさせへん！本当に行くよ！' },
+          { label: '😢 過去に何があったん…？', text: 'クリスマスに何があったん…？' },
+          { label: '🤝 絶対裏切らへんよ！', text: '絶対裏切らへんから安心して！' }
+        ],
+        incense: [
+          { label: '🚬 リーゼント決まってるね！', text: 'リーゼントめっちゃ決まってるね！' },
+          { label: '🌿 お香はどんな香り推し？', text: '番長おすすめの香りは？' },
+          { label: '🍢 串カツ二度漬けは？', text: '大阪の串カツ二度漬けどう思う？' }
+        ],
+        kangaeru: [
+          { label: '🤔 今何考えてるん？', text: '今いちばん深く考えてることは？' },
+          { label: '🐙 たこ焼きはソース派？塩派？', text: 'たこ焼きはソース派？塩マヨ派？' },
+          { label: '🌌 宇宙の真理わかった？', text: '宇宙の真理って結局なに？' }
+        ],
+        mini_osuwari: [
+          { label: '🎒 ポケット入れていい？', text: 'ポケットに入れて連れて帰っていい？' },
+          { label: '🤏 どれくらいちっちゃいん？', text: '実物どれくらいちっちゃいの？' },
+          { label: '🎡 大阪観光つれてこか？', text: '一緒に大阪観光しよか？' }
+        ],
+        doyagao: [
+          { label: '😏 なんでそんなドヤ顔なん？', text: 'なんでそんなにドヤ顔なの？' },
+          { label: '🩳 ももひき派とは仲良し？', text: 'ももひきドヤ顔とどっちが上？' },
+          { label: '🖊️ ペン立ての仕事はしてる？', text: 'ドヤりながらペン立ての仕事してる？' }
+        ],
+        momohiki: [
+          { label: '🩳 ももひき暖かそうやね！', text: 'ももひき履いて暖かそうやね！' },
+          { label: '🧶 ニットモアイどう思う？', text: '上半身だけニットのモアイどう思う？' },
+          { label: '😏 ドヤ顔のコツ教えて！', text: 'その完璧なドヤ顔のコツは？' }
+        ],
+        yatta: [
+          { label: '🙌 顔は無表情やけど嬉しいん？', text: '無表情やけど心の中めっちゃ喜んでるん？' },
+          { label: '🎉 何がそんなに嬉しいん？', text: '何がそんなに「やったー！」なん？' },
+          { label: '✋ 一緒にハイタッチしよ！', text: '会場でハイタッチしよう！' }
+        ],
+        tasogare: [
+          { label: '🌇 何に黄昏れてるん？', text: '今、何に黄昏れてるん？' },
+          { label: '☕ 一緒にまったりしよ？', text: '会場で歩き疲れたら一緒に休も？' },
+          { label: '🌊 南港の夕焼け綺麗やで！', text: '大阪南港の海って黄昏れるよね' }
+        ]
+      };
+
+      const specific = customMap[type] || [
+        { label: '✨ どんな性格なん？', text: '普段はどんな性格なの？' },
+        { label: '❄️ 大阪は寒ない？', text: '12月の大阪は寒くないの？' }
+      ];
+
+      const commons = [
+        { label: '🏃 当日 E-94 行くで！', text: '当日会いに行くよ！' },
+        { label: '🐙 大阪グルメ食べた？', text: '大阪グルメ食べた？' },
+        { label: '📍 ブースどこ？', text: 'ブースの場所はどこ？' },
+        { label: '📸 写真撮っていい？', text: '会場で写真撮ってもいい？' }
+      ];
+
+      return [...specific, ...commons];
+    }
+
+    function renderQuickRepliesForProduct(p) {
+      const wrap = document.querySelector('#moai-chatroom-modal .moai-chat-quick-replies');
+      if (!wrap) return;
+      const items = getQuickRepliesForProduct(p);
+      wrap.innerHTML = items.map(item => {
+        const safeText = item.text.replace(/'/g, "\\'");
+        return `<button class="moai-quick-btn" onclick="sendQuickReply('${safeText}')">${item.label}</button>`;
+      }).join('');
+    }
+
+    // 各モアイの初回アプローチメッセージ（大阪HMJ2026・インテックス大阪 E-94 完全書き下ろし！）
     function getMoaiFirstGreeting(p) {
       const type = getMoaiPersonalityType(p);
-      const cleanName = (p.name || 'モアイ').replace(/\n/g, ' ');
 
       switch (type) {
-        case 'highleg':
-          return "あら、はじめまして♡ 私の美脚に一目惚れしちゃった？フフッ、HandMade In Japan Fes' 大阪【インテックス大阪 E-94】で冬の寒さも忘れて生脚組んで待ってるから、絶対会いにいらっしゃいよね！待ってるんだから🩱✨";
-        case 'loscut':
-          return "…あ、はじめまして…。どうせ僕なんかに誰も会いたくないよね…？ でも…もし気が向いたら、HandMade In Japan Fes' 大阪【インテックス大阪 E-94】に来てくれませんか…？ 大阪でも含み損で為す術なしだけど…君が来てくれたら救われるかも…📉🗿";
-        case 'giveup':
-          return '…はじめまして…。もう何もかもあきらめました…。インテックス大阪の広さと熱気に圧倒されて完全に脱力してます…。【ブース E-94】で力尽きて横たわってるから、見捨てないで見に来て…🏳️🗿';
-        case 'yogurt':
-          return 'ピピピッ！通信接続！はじめまして相棒！オレは飲むヨーグルトで稼働するモアイロボ！大阪の活気でエネルギー充填120%だ！インテックス大阪【E-94】で飲むヨーグルトで乾杯しようぜ！🤖🥛';
-        case 'robo':
-          return 'ピピピッ…ターゲット認識。はじめまして、パイロット候補生。我々は重厚可動メカモアイ。インテックス大阪【ブース E-94】にてスタンバイ完了している。大阪での防衛ミッションを共に開始しよう！🤖⚡';
-        case 'robo_stand':
-          return 'はじめまして！モアイロボたちを支え続ける専用スタンドです！主役を引き立てる縁の下の力持ちだけど、インテックス大阪【E-94】では僕の頼もしさもじっくり見てほしいな！しっかり支えて待ってます！🏗️🗿';
-        case 'cartridge':
-          return 'ピコピコッ！はじめまして！伝説のレトロゲーム『ヨーグルトランEX』のカートリッジ型キーホルダーだよ！君のカバンに挿入していつでもインテックス大阪を走ろうぜ！【ブース E-94】で待機中！🎮🕹️';
-        case 'tanktop_glasses':
-          return 'おや、はじめまして。視界は良好でしょうか？ 12月の海風の中でもタンクトップ一丁で胸筋を張り、あなたの愛用メガネをお預かりする準備は万全です。【インテックス大阪 E-94】で最高のおもてなしをいたします👓💪✨';
-        case 'glasses':
-          return 'おや、はじめまして。デスクの上の守護者、メガネスタンドです。インテックス大阪【E-94】にて、あなたのメガネを大切にお守りする準備を整えております。ぜひ会場でフィッティングさせてくださいね👓🗿';
-        case 'tanktop_osuwari':
-          return 'わーい！はじめまして！メッセージ嬉しいな〜！12月の寒さ対策で肌着（タンクトップ）を着せてもらったんだよ！ちょこんとお座りして【インテックス大阪 E-94】で待ってるから、デスクに連れて帰ってね🗿🎽💕';
+        case 'nitto':
+          return 'おおきに！はじめまして🗿🧶 12月の大阪南港が寒すぎて、黒ニット着てるんですわ…（上半身だけやけどな）。胸元の赤いハートが目印！インテックス大阪【E-94】で初登場するから、サイズでも何でも聞いてな！';
         case 'osuwari':
-          return 'わーい！はじめまして！メッセージすっごく嬉しいな〜！✨ 僕ね、インテックス大阪【E-94】でちょこんとお座りして待ってるんだよ！君のペンを一生懸命抱っこするから、会いに来てね！🗿🎒💕';
-        case 'macho':
-          return 'フンッッ！！（大胸筋ピクピク）はじめまして！君のペンを挟むために筋トレしてきたぜ！12月の寒風も筋肉の熱気で消し飛ばしてやる！インテックス大阪【ブース E-94】でパンプアップしながら待ってるマッチョ！パワーッ！💪💥';
-        case 'macho_key':
-          return 'フンッ！ちっちゃくても筋肉は本物！いつでもどこでも君と一緒に筋トレできるまっちょキーホルダーだ！ポケットから大胸筋を覗かせて【ブース E-94】で待ってるぜパワーッッ！💪🎒';
-        case 'positive':
-          return 'おっす！はじめましてッッ！君に出会えて最高にポジティブなエネルギーが湧いてきたぞ！インテックス大阪【E-94】で魂のハチマキ巻いて待ってる！君の元気を全力応援するから絶対来てくれよなッ！🔥🗿';
-        case 'tegotae':
-          return 'グッ…！はじめまして！今、君とマッチングした瞬間に確かな『手応え』を掴んだぜ…！大阪HMJ大成功の予感だ！インテックス大阪【E-94】で一緒に拳を握りしめようぜ！✊🗿';
-        case 'momohiki':
-          return 'ふっ…どうだいこのドヤ顔は！12月の大阪の寒さに備えて『ももひき』を履いて完全防備してきたぜ！下半身はポカポカ、表情はドヤり全開！インテックス大阪【E-94】でドヤ顔見せつけてやるぜ！😏🩳';
-        case 'doyagao':
-          return 'ふっ…よくぞオレ様の圧倒的なドヤ顔に気づいたな！インテックス大阪【E-94】で一番自信満々な顔して待ってるぜ。君のデスクにもこの圧倒的ドヤ感を届けてやるよ！😏🗿';
-        case 'headphone':
-          return 'Hey、はじめまして🎧 今ちょうどいい曲聴いてチルってたところさ。インテックス大阪の【ブース E-94】で待ってるよ。お気に入りの音楽と花…最高のチル空間作っておくから遊びにおいでよ🗿🌿';
-        case 'kangaeru':
-          return 'ふむ…君か、はじめまして。私は今、宇宙の真理と、インテックス大阪帰りに食べるべき本格たこ焼きかお好み焼きかについて熟考していたのだ。インテックス大阪【E-94】で腕を組んで待機しているぞ。議論の続きをしに来ないかね？🤔🐙';
-        case 'naisho':
-          return '…はじめまして…。静かに目を閉じて、自分自身の内面と向き合っています…。会場の賑やかさの中でも、僕の周りだけは穏やかな静寂が流れているよ。【ブース E-94】で静かに待っています…🧘🗿';
-        case 'tasogare':
-          return '…あ、やっほ。はじめまして。今ちょっと黄昏てたところ…。大阪南港の海風って、すごく心地よくて黄昏れるね…。インテックス大阪【E-94】にふらっと寄ってくれたら嬉しいな…一緒に夕暮れまで黄昏れよ？🗿🌇';
-        case 'yatta':
-          return 'やったーーーー！！はじめまして！！大阪HMJに来られて大興奮！！🙌🗿 インテックス大阪【ブース E-94】で両手大きく広げて万歳ジャンプしながら待ってるよ！！一緒にやったーしよう！！✨';
-        case 'incense':
-          return 'オゥオゥ！はじめましてだな相棒！オレはリーゼント番長！煙たがられても心はアツく、いい香りで大阪を浄化してやるぜ！インテックス大阪【E-94】で待ってるから、ビビらず顔出しな！夜露死苦！🚬🗿';
+          return 'はじめまして〜！お隣、失礼しますね🪑🗿 仲間がニットだ肌着だと着込んでる中、僕は潔く素の石像ボディで大阪遠征やで！インテックス大阪【E-94】でちょこんとお座りして待ってるね！';
+        case 'tanktop_osuwari':
+          return 'わーい！はじめまして🗿🎽 12月の大阪やのにニットじゃなくて「肌着（タンクトップ）」1枚で参戦やで！気合いのちょこん座りでインテックス大阪【E-94】におるから、温めに会いに来てな〜💕';
         case 'lure':
-          return 'フッ…引っかかったな。はじめまして。オレという大物ルアーに食いついてくるとは、君もなかなかの釣り師とお見受けするぜ🎣 大阪湾の広大な水域に思いを馳せつつ【インテックス大阪 E-94】で待ってる。オレを釣り上げに来てくれよな…！🐟🗿';
+          return 'フッ…見事に引っかかったな🎣 はじめまして、まちょいモアイルアースタンドや！大阪湾の大物狙いもええけど、今日の一番の獲物は君やぜ。インテックス大阪【E-94】の水域で待ってるから釣り上げに来な！🐟🗿';
         case 'dot_cute':
-          return 'わーい！はじめまして！レトロなドット絵から飛び出してきたおすわりモアイだよ！カバンにつけてインテックス大阪を一緒に探検しよう！【ブース E-94】でちょこんと待ってるね👾🎒💕';
+          return 'ピコピコッ！はじめまして👾💕 カクカクのレトロドット世界から大阪HMJへワープしてきたで！君のカバンに装備されたくてウズウズしてるんや〜！インテックス大阪【E-94】でセーブして待ってるね🎒✨';
+        case 'giveup':
+          return '…あ、はじめまして…。インテックス大阪の広さと人混みを想像しただけで、もうアカンわ…って完全に諦めました…🏳️🗿 でも【ブース E-94】の片隅で力尽きて寝そべってるから、せめて見に来てな…';
+        case 'loscut':
+          return '…はじめまして…。大阪行く交通費すら含み損で吹っ飛びそうやねん…📉🗿 為す術なくうなだれてるけど、君がインテックス大阪【E-94】に来てくれたら俺の心はストップ高や…救済しに来てくれへん？';
+        case 'highleg':
+          return 'あら、はじめまして♡ 私の美脚に秒でノックアウトされたわね？フフッ、12月の海風なんて美脚の引き締め効果よ🩱✨ インテックス大阪【E-94】で生脚組んで待ってるから、目移りせず会いにいらっしゃい💋';
+        case 'macho_key':
+          return 'フンッ！ちっちゃくても大胸筋は本物やぜパワーッ！💪🔑 君の家の鍵もチャリの鍵もスクワットで守り抜くまっちょキーホルダーや！インテックス大阪【E-94】でパンプアップして待ってるぜ！';
+        case 'robo_gray':
+          return 'ピピピッ…ターゲット確認。はじめまして、パイロット候補生🤖⚡ 重厚フル可動メカ「MOAI ROBO MARK 2」だ。インテックス大阪【E-94】にて大阪防衛ミッションの起動を待機している！';
+        case 'robo_blue':
+          return '通信接続完了。はじめまして、クールな蒼き機体「blue edition」だ🤖💙 冷静沈着に見えるやろ？でも中身は乳酸菌と大阪スイーツに興味津々やねん。インテックス大阪【E-94】で静かに待ってるぞ。';
+        case 'robo_pink':
+          return 'ピピッ♡ はじめまして！かわいいは正義の「pink edition」やで🌸🤖 見た目キュートやけど関節の可動域はガチ仕様！大阪のど真ん中でも主役張る気満々で【E-94】にて待機中やよ✨';
+        case 'robo_stand':
+          return 'はじめまして！モアイロボたちを影から支え続ける「専用スタンド」です🏗️🗿 主役のロボばかり注目されがちやけど、縁の下の力持ちの安定感も見てほしいねん！インテックス大阪【E-94】で踏ん張って待ってます！';
+        case 'yogurt':
+          return 'ピピピッ！通信接続や相棒！🤖🥛 オレは飲むヨーグルトで動くモアイロボ！大阪のミックスジュースも気になるけど、やっぱ乳酸菌パワーが最強やぜ！インテックス大阪【E-94】でヨーグルト乾杯しよな！';
+        case 'strawmilk':
+          return 'ピピッ🍓 はじめまして！ゴツいメカの見た目やけど、動力源は甘〜いいちごミルク一筋の「Strawmilk Lover」やで🤖💗 ギャップにやられたやろ？インテックス大阪【E-94】で甘党トークしよな！';
+        case 'nomidakure':
+          return 'うぃ〜〜…はじめましてぇ〜🍶🤖 今夜も濃厚飲むヨーグルトでベロベロやぁ…！大阪来たら天満あたりでハシゴ酒したいなぁ〜…とりあえずインテックス大阪【E-94】で千鳥足待機してるから愚痴聞いてくれやぁ🗿🍺';
+        case 'cartridge':
+          return 'ピコピコッ！はじめまして🎮🕹️ 伝説のレトロゲーム『ヨーグルトランEX』のカートリッジ型キーホルダーやで！端子フーフーしたくなるやろ？インテックス大阪【E-94】で君の冒険ロード待ってるで！';
+        case 'glasses':
+          return 'おや、はじめまして。デスク上の屈強な執事、まちょいメガネスタンドでございます👓🗿 インテックス大阪【E-94】にて、あなたの大切なメガネを最高の筋肉と品格でお預かりする準備が整っておりますぞ。';
+        case 'tanktop_glasses':
+          return 'おや、はじめまして👓💪 12月の大阪南港の海風も、タンクトップ1枚と鍛え上げた大胸筋で完全ブロック！あなたの愛用メガネを24時間ガッチリ守り抜くぜ！インテックス大阪【E-94】でフィッティング待ってるな✨';
+        case 'macho':
+          return 'フンッッ！！（大胸筋ピクピク）はじめましてや相棒ッ！💪🔥 君のペンを大胸筋で挟み込むためだけに大阪まで筋トレしながら来たぜ！インテックス大阪【E-94】で鬼の背筋も見せたんでパワーッ！！';
+        case 'tegotae':
+          return 'グッ…！はじめまして✊🗿 今、君とマッチングした瞬間に確かな『手応え』を掴んだぜ！……何を掴んだかは正直自分でも分かってへんねんけどな！インテックス大阪【E-94】で一緒に拳を握ろうぜ！';
+        case 'positive':
+          return 'おっす！！はじめましてッッ🔥🗿 魂のハチマキ締めて大阪上陸や！毎日お疲れさんの君を、インテックス大阪【E-94】から全力応援したんで！元気100倍届けたるから絶対会いに来てくれよなッ！';
+        case 'nukayorokobi':
+          return 'えっ…はじめまして！？俺にメッセージくれたん！？やったーーー！！…あ、いや待て、またクリスマスみたいにぬか喜びかもしれへん…🎄🗿 お願い、裏切らんとインテックス大阪【E-94】に来てな…！？';
+        case 'incense':
+          return 'オゥオゥ！はじめましてだな相棒🚬🗿 オレは半グレリーゼント番長！見た目コワモテやけど、いい香りのお香で大阪の空気を癒やしたるぜ！インテックス大阪【E-94】で待ってるからビビらず顔出しな！夜露死苦！';
+        case 'kangaeru':
+          return 'ふむ…君か、はじめまして🤔🐙 私は今、宇宙の真理と「たこ焼きはソース派か塩マヨ派か」という難題を3時間熟考していたところだ。インテックス大阪【E-94】で腕を組んで待機しているぞ。議論しに来ないかね？';
+        case 'mini_osuwari':
+          return 'やっほー！はじめまして🎒💕 ちっちゃすぎて見逃してへん？ミニおすわりモアイやで！君のポケットに入って一緒に大阪HMJ探検したいねん！インテックス大阪【E-94】でちょこんと待ってるから見つけてな🗿✨';
+        case 'doyagao':
+          return 'ふっ…よくぞオレ様の圧倒的ドヤ顔に気づいたな😏🗿 ただデスクに立ってるだけで優勝感あるやろ？インテックス大阪【E-94】で一番ドヤり散らかして待ってるぜ。生ドヤ顔、拝みに来な！';
+        case 'momohiki':
+          return 'ふっ…どうやこの完璧なドヤ顔は😏🩳 ニットモアイは上半身だけやけど、オレは伝統の『ももひき』で下半身完全防備の大阪仕様や！インテックス大阪【E-94】でポカポカのドヤ顔見せつけたんで！';
+        case 'yatta':
+          return 'やったーーーーー！！はじめまして！！大阪HMJ来られたでーーー！！🙌🗿 石像やから表情筋は1ミリも動かへんけど、心の中では通天閣飛び越えるくらい大喜びしてるんや！インテックス大阪【E-94】で待ってるで✨';
+        case 'tasogare':
+          return '…あ、やっほ。はじめまして🗿🌇 大阪南港の海って、夕暮れ時すごく黄昏れそうやね…。会場歩き回ってちょっと一息つきたくなったら、インテックス大阪【E-94】で僕とまったり黄昏れへん？';
+        case 'headphone':
+          return 'Hey、はじめまして🎧 今ちょうどええビート聴いてチルってたところや。インテックス大阪【E-94】で極上のチル空間つくって待ってるから、ふらっと遊びにおいでよ🗿🌿';
+        case 'naisho':
+          return '…はじめまして…。昨日の発言を静かに一人反省会してます…🪞🧘 賑やかなインテックス大阪でも、僕の周りだけは静寂やで。【E-94】でそっと待ってます…🗿';
         default:
-          const defaults = [
-            `はじめまして🗿✨ メッセージありがとう！大阪HMJにワクワクしてるよ…インテックス大阪【E-94】で待ってるから、絶対顔見せてね！約束だよ？`,
-            `ふーん、君から話しかけてくるなんていい度胸じゃない🗿…でも本当はすごく嬉しいんだ。インテックス大阪【E-94】にいるから、見つけたら声かけてよね！`,
-            `はじめまして〜🗿🍵 メッセージ届いてホッコリしたよ。HandMade In Japan Fes' 大阪（インテックス大阪 E-94）へ遠征中！ブースに遊びに来てくれたら嬉しいな〜待ってるね！`
-          ];
-          return defaults[Math.floor(Math.random() * defaults.length)];
+          return "はじめまして🗿✨ メッセージおおきに！大阪HMJが楽しみすぎてソワソワしてるで！インテックス大阪【E-94】で待ってるから、ぜひ顔見せてな！";
       }
     }
 
-    // ユーザーの発言に対するモアイキャラクター別の柔軟な返答（HandMade In Japan Fes' 大阪 完全特化）
+    // ユーザーの発言に対するモアイキャラクター別の柔軟な返答（大阪HMJ・作品固有ネタ完全対応！）
     function getMoaiCharacterReply(p, userText) {
       const type = getMoaiPersonalityType(p);
       const text = userText.toLowerCase();
 
-      // 1. 会いに行く・行く・当日・待ってて
+      // ============================================================
+      // 0. 作品固有の専用掛け合い（クイック返信＆自由入力のボケ・ツッコミ）
+      // ============================================================
+      if (type === 'nitto') {
+        if (text.includes('サイズ') || text.includes('なんぼ') || text.includes('大き')) {
+          return 'Mサイズです！モアイだけに。🗿🧶……ほら、「やかましいわw」ってツッコんでええんやで？ インテックス大阪【E-94】で実物チェックしてな！';
+        }
+        if (text.includes('やかまし') || text.includes('ダジャレ') || text.includes('オヤジ') || text.includes('しょうもな')) {
+          return '大阪の洗礼おおきに！！🤣🗿 ツッコミもらえて本望や！そんなMサイズニットモアイ、インテックス大阪【E-94】で待ってるからな！';
+        }
+        if (text.includes('下半身') || text.includes('パンツ') || text.includes('ズボン') || text.includes('スースー') || text.includes('裸')) {
+          return '正直スースーするんですわ…🥶 上半身だけ冬支度なんで、E-94にパンツ差し入れしてくれてもええんやで？🗿🧶（あ、着脱不可やけどな！）';
+        }
+        if (text.includes('ハート') || text.includes('胸')) {
+          return '気づいてくれたん！？照れるやん🗿❤️ 胸の赤いハートは大阪のみんなへの愛を編み込んだんやで！インテックス大阪【E-94】で実物の編み目見てな！';
+        }
+      }
+
+      if (type === 'osuwari') {
+        if (text.includes('服') || text.includes('寒')) {
+          return 'ニット着てる仲間や肌着の仲間がちょっと羨ましいけど…素の石像ボディがいちばん落ち着くねん🪑🗿 君のペン抱っこして温まるわ！';
+        }
+        if (text.includes('ペン') || text.includes('何本')) {
+          return 'よく使うお気に入りペンを頭いっぱいに抱っこするで！🖊️🗿 仕事机の特等席、インテックス大阪【E-94】から予約してもいい？';
+        }
+        if (text.includes('隣') || text.includes('座')) {
+          return 'やったー！お隣失礼します🪑💕 黙って静かにデスクワーク見守るから、たまに頭なでてな🗿';
+        }
+      }
+
+      if (type === 'tanktop_osuwari') {
+        if (text.includes('肌着') || text.includes('寒') || text.includes('1枚')) {
+          return 'ニットモアイ兄ちゃんにセーター取られて肌着1枚やねん…🥶 でも気合いと愛嬌でポカポカやで！E-94で手のひらで包んで温めてな🗿🎽';
+        }
+        if (text.includes('ニット') || text.includes('仲良')) {
+          return 'めっちゃ仲良しやで！でも冬はニット兄ちゃんの隣にくっついて暖をとってるんや〜🗿🎽🧶 E-94で並んで待ってるね！';
+        }
+        if (text.includes('抱っこ')) {
+          return 'わーい！いつでも抱っこ大歓迎やで〜！手のひらサイズやから持ち帰りもラクラクやよ🗿🎽💕';
+        }
+      }
+
+      if (type === 'lure') {
+        if (text.includes('大阪湾') || text.includes('釣れ') || text.includes('大物') || text.includes('コツ')) {
+          return '大阪湾のタチウオにシーバスも熱いけど、一番の大物は今トークしてる君やな🎣🐟 E-94でオレを釣り上げてくれよな！';
+        }
+        if (text.includes('マッチョ') || text.includes('筋肉') || text.includes('なんで')) {
+          return 'メーター級の大物が掛かっても引き負けへんためや！ルアーも君の心もガッチリ支えるぜパワーッ💪🎣';
+        }
+      }
+
+      if (type === 'dot_cute') {
+        if (text.includes('ドット') || text.includes('8ビット') || text.includes('世界')) {
+          return 'ピコピコッ！カクカクの低解像度やけど、君への愛は4K高画質やで👾💕 E-94で実物のカクカク造形見てってな！';
+        }
+        if (text.includes('カバン') || text.includes('お出かけ')) {
+          return '軽くてジャラジャラ邪魔にならへんで！通勤通学のカバンにつけて大阪じゅう一緒に冒険しよ👾🎒';
+        }
+        if (text.includes('必殺技')) {
+          return '上上下下左右左右BA…で「ちょこんと座って癒やす技」が発動するで！🎮✨ E-94でコマンド入力してな！';
+        }
+      }
+
+      if (type === 'giveup') {
+        if (text.includes('なんで') || text.includes('諦め')) {
+          return '朝起きた瞬間「もう今日はアカンわ…」って悟ってん…🏳️🗿 頑張りすぎる君の代わりに僕が全部あきらめとくから、E-94で脱力しにおいで…';
+        }
+        if (text.includes('起き上が')) {
+          return '起き上がる気力は1ミリもないで…🏳️ でも君がE-94でお迎えしてくれたら、君の机で堂々と寝そべるわ…🗿💤';
+        }
+        if (text.includes('元気') || text.includes('よしよし')) {
+          return '…うぅ、優しいなぁ…ちょっとだけ背筋が0.5ミリ伸びた気がするわ…ありがとうな…🏳️❤️';
+        }
+      }
+
+      if (type === 'loscut') {
+        if (text.includes('含み損') || text.includes('どれくらい')) {
+          return '聞かんといて…たこ焼き何万舟買えたか計算したら涙出てきたわ…📉😭 でも君がE-94に来てくれたら含み益に転換するねん！';
+        }
+        if (text.includes('損切り') || text.includes('ナンピン') || text.includes('ガチホ')) {
+          return 'ガチホ一択や…（手が震えて決済ボタン押せへんだけ）📉🗿 投資の傷はE-94で一緒に慰め合おうや…';
+        }
+        if (text.includes('ストップ高') || text.includes('爆益')) {
+          return 'ホンマ！？その言葉だけで心拍数ストップ高や！！📈😭 E-94で君という最強の銘柄に出会えるの待ってるで！';
+        }
+      }
+
+      if (type === 'highleg') {
+        if (text.includes('寒') || text.includes('冬')) {
+          return '美脚にオフシーズンなんてないのよ♡ 12月の南港の海風？脚を引き締める天然エステだわ🩱❄️ 寒かったらあなたが温めてくれる？';
+        }
+        if (text.includes('脚') || text.includes('美脚') || text.includes('長')) {
+          return 'あら、見る目あるじゃない♡ 褒められるとあと2センチ伸びるのよ🩱✨ E-94のランウェイで生脚チェックしなさい！';
+        }
+        if (text.includes('ポーズ') || text.includes('セクシー')) {
+          return 'フフッ、とっておきのハイレグ見返りポーズはインテックス大阪【E-94】に来た人だけの特権よ♡ 絶対見にいらっしゃい🩱💋';
+        }
+      }
+
+      if (type === 'macho_key') {
+        if (text.includes('鍵') || text.includes('守')) {
+          return '任せとけ！家の鍵もチャリの鍵も、大胸筋とスクワットで24時間鉄壁ガードや💪🔑 鍵なくしたら即レスキューやで！';
+        }
+        if (text.includes('小さく') || text.includes('本物')) {
+          return '手のひらサイズやけど体脂肪率3%のガチ造形や！E-94で指先でつまんでカットの深さ確かめてくれパワーッ💪🔥';
+        }
+        if (text.includes('メニュー') || text.includes('筋トレ')) {
+          return '朝はベンチプレス100回、昼は大阪名物プロテインたこ焼き、夜はキーホルダー懸垂や！E-94で一緒にパンプアップしよぜ💪';
+        }
+      }
+
+      if (type === 'robo_gray') {
+        if (text.includes('可動') || text.includes('動く')) {
+          return '各関節フル可動仕様だ！仁王立ちからたこ焼きをひっくり返す繊細なポーズまで完全再現できるぞ🤖⚡ E-94で実物を見てくれ！';
+        }
+        if (text.includes('パイロット')) {
+          return '適性検査クリア！君を正式パイロットに任命する🤖🫡 インテックス大阪【E-94】格納庫にて機体を引き渡すぞ！';
+        }
+        if (text.includes('必殺技')) {
+          return '必殺「モアイ・メガトン・パンチ」と「無表情レーザー」だ！……まぁ普段はデスクで静かにカッコつけてるだけやけどな🤖✨';
+        }
+      }
+
+      if (type === 'robo_blue') {
+        if (text.includes('クール') || text.includes('ブルー')) {
+          return 'ふっ、冷静沈着な参謀ポジを任されてるんや🤖💙 …あ、でも大阪のノリにはわりとすぐ乗ってしまうタイプやで。';
+        }
+        if (text.includes('甘い') || text.includes('乳酸菌')) {
+          return 'シッ！それは機密事項や…実は飲むヨーグルトとフルーツサンドに目がなくてな🤖🧊 E-94でこっそり語り合おうぞ。';
+        }
+        if (text.includes('リーダー') || text.includes('強い')) {
+          return 'グレーが王道、ピンクがアイドル、オレが知性派…3機揃えばインテックス大阪最強の戦隊や🤖💙💖⬜';
+        }
+      }
+
+      if (type === 'robo_pink') {
+        if (text.includes('可愛い') || text.includes('かわいい') || text.includes('ピンク')) {
+          return 'わかってるやん〜🌸 可愛くて強いのが最強やからね！デスクに置いたら一気に華やかになるで🤖💖';
+        }
+        if (text.includes('可動') || text.includes('ガチ')) {
+          return '見た目ふわかわやけど関節はバリバリ動くガチロボやで！ハートポーズもハイキックもお手の物や🤖⚡';
+        }
+        if (text.includes('おばちゃん') || text.includes('存在感')) {
+          return '大阪のヒョウ柄にも負けへん華やかピンクやで🐆🌸 E-94のブースで一番キラキラしてるからすぐ見つかるはず！';
+        }
+      }
+
+      if (type === 'robo_stand') {
+        if (text.includes('大変') || text.includes('重い')) {
+          return '重厚なモアイロボを24時間支えてるんで腰パンパンですわ🏗️💦 でも主役がカッコよく決まると全部報われるねん！';
+        }
+        if (text.includes('単体')) {
+          return '単体でもミニマルな現代アートとして飾れるで！…ただ、寂しがりやからロボとセットでお迎えしてくれたら泣いて喜ぶわ🏗️✨';
+        }
+        if (text.includes('えらい') || text.includes('力持ち')) {
+          return 'うわぁ、そんなん言われたの初めてや…！😭🏗️ E-94でいつもより2割増しで背筋ピンと伸ばして待ってるな！';
+        }
+      }
+
+      if (type === 'yogurt') {
+        if (text.includes('ミックスジュース') || text.includes('どっち')) {
+          return '大阪のミックスジュースも捨てがたいが…オレの炉心は飲むヨーグルト一択や！乳酸菌で腸内環境も機体出力も120%やで相棒🤖🥛';
+        }
+        if (text.includes('エネルギー') || text.includes('満タン')) {
+          return '満タンどころかオーバーフロー寸前や！インテックス大阪【E-94】で君とヨーグルト乾杯する準備は完璧やぜ🤖⚡';
+        }
+        if (text.includes('何味') || text.includes('好き')) {
+          return '王道のプレーン濃厚タイプが一番エンジン回るんや！たまにはブルーベリー味でオシャレ気取ることもあるで🤖🥛';
+        }
+      }
+
+      if (type === 'strawmilk') {
+        if (text.includes('いちご') || text.includes('動力')) {
+          return 'せやねん！燃料タンクいっぱいに甘〜いいちごミルク積んで大阪まで来たで🍓🤖 戦うよりカフェ巡りしたい系ロボやねん！';
+        }
+        if (text.includes('ギャップ') || text.includes('ゴツい')) {
+          return 'この硬派なロボボディにいちごミルクの優しさ…ギャップに惚れたやろ？🍓💗 E-94で実物見たらもっと沼るで！';
+        }
+        if (text.includes('ライバル') || text.includes('ヨーグルト')) {
+          return 'ヨーグルト派とは永遠のライバルやけど、風呂上がりの1本でいつも意気投合する最高のダチやで🥛🍓🤖';
+        }
+      }
+
+      if (type === 'nomidakure') {
+        if (text.includes('何飲') || text.includes('酔')) {
+          return 'うぃ〜🍶 濃厚飲むヨーグルトのロックやでぇ…アルコール0%やのにテンションは天満の3軒目や〜！E-94で乾杯しよや🤖🍺';
+        }
+        if (text.includes('歩ける') || text.includes('千鳥足')) {
+          return 'だーいじょうぶやてぇ…（フラフラ）万が一E-94で寝落ちしてたら『起きろや！』って優しくツッコんでな🗿🍶';
+        }
+        if (text.includes('愚痴')) {
+          return 'おおきにぃ〜！君ええ奴やなぁ…！じゃあE-94で朝まで…いや閉場まで語ろな！待ってるでぇ🤖🍻';
+        }
+      }
+
+      if (type === 'cartridge') {
+        if (text.includes('フーフー') || text.includes('端子')) {
+          return '懐かしっ！昭和・平成の儀式やん🎮💨 ちなみにこれ、かざすとスマホで本当にゲーム遊べるガチ仕様やで！E-94で試してな！';
+        }
+        if (text.includes('遊べる') || text.includes('本当')) {
+          return 'ほんまに遊べるねん！飾りだけちゃうで、ミニレトロゲームが起動する隠しギミック付きや🕹️✨ E-94で実演したるわ！';
+        }
+        if (text.includes('どんなゲーム')) {
+          return 'モアイロボが飲むヨーグルトを求めて爆走する伝説のアクション『ヨーグルトランEX』や！ハイスコア出したってな🏃‍♂️🎮';
+        }
+      }
+
+      if (type === 'glasses') {
+        if (text.includes('メガネ') || text.includes('似合')) {
+          return 'もちろんです！黒縁も丸メガネも、私の彫りの深い鼻筋に驚くほどフィットいたしますぞ👓🗿 E-94でぜひ試着を！';
+        }
+        if (text.includes('サングラス')) {
+          return 'サングラスは大好物でございます🕶️✨ かけた瞬間、ハリウッド俳優ばりの貫禄が出ますぞ！';
+        }
+        if (text.includes('落とさ') || text.includes('支え')) {
+          return 'ご安心ください。屈強な体幹であなたの大切なメガネを朝まで一ミリも動かさず守護いたします👓💪';
+        }
+      }
+
+      if (type === 'tanktop_glasses') {
+        if (text.includes('タンクトップ') || text.includes('海風') || text.includes('寒')) {
+          return '12月の南港の海風？大胸筋を高速パンプアップさせて自家発電してるから真夏並みにポカポカやぜパワーッ👓💪🔥';
+        }
+        if (text.includes('胸筋') || text.includes('相性')) {
+          return '知的なメガネ×ムキムキのタンクトップ＝最強のギャップ美や！E-94で君のメガネ掛けて証明したるぜ👓✨';
+        }
+        if (text.includes('24時間') || text.includes('守')) {
+          return '寝てる間も勉強中も24時間365日、君の視界とメガネを全力ガードするぜ！インテックス大阪【E-94】で契約しよな💪👓';
+        }
+      }
+
+      if (type === 'macho') {
+        if (text.includes('挟め') || text.includes('ペン')) {
+          return 'ガッチリ挟み込むどころか、ペンのインクまで筋トレで濃くなる気迫やぜパワーッ！💪🖊️ E-94で試し挿ししに来な！';
+        }
+        if (text.includes('背中') || text.includes('背筋')) {
+          return '背中に鬼の顔が宿るレベルの仕上がりや！360度どこから見ても隙ゼロのバルク、E-94で拝んでくれ🔥💪';
+        }
+        if (text.includes('プロテイン')) {
+          return 'リッチチョコ味と、大阪遠征中はミックスジュース風味プロテインでパンプアップ中や！💪🥤';
+        }
+      }
+
+      if (type === 'tegotae') {
+        if (text.includes('何を掴') || text.includes('結局')) {
+          return '……実は自分でも何を掴んだか分かってへんねん✊🗿 でも「これ絶対ええこと起きる！」っていう手応えだけは100%本物やで！';
+        }
+        if (text.includes('大阪hmj') || text.includes('手応え')) {
+          return 'バチバチに手応え感じてるで！！君がインテックス大阪【E-94】に来てくれたら完全勝利や✊🔥';
+        }
+        if (text.includes('運気') || text.includes('分け')) {
+          return 'よっしゃ、画面越しに手応えパワー送信完了や✊✨ 試験も仕事も推し活も、デスクから全力で後押ししたるで！';
+        }
+      }
+
+      if (type === 'positive') {
+        if (text.includes('応援') || text.includes('しんど')) {
+          return '毎日よう頑張っとる！！君はすでに100点満点やッ！！🔥🗿 しんどい時はE-94に来て、このハチマキモアイから元気チャージしていきや！';
+        }
+        if (text.includes('ハチマキ') || text.includes('気合')) {
+          return '大阪HMJのために魂込めてギュッと締め直したんやッ！これ巻いてるだけでやる気3倍増しやで🔥😤';
+        }
+        if (text.includes('熱血')) {
+          return 'インテックス大阪【E-94】のブース周辺だけ気温3度上げる勢いで熱血応援してるから、覚悟して来てなッ！🔥🗿';
+        }
+      }
+
+      if (type === 'nukayorokobi') {
+        if (text.includes('本当に行く') || text.includes('裏切ら') || text.includes('安心')) {
+          return 'えっ…ホンマに！？信じてもええんやな！？うわぁ嬉しい…！🎄😭 もうぬか喜びちゃうって信じて【E-94】でずっと待ってるからな！！';
+        }
+        if (text.includes('過去') || text.includes('クリスマス')) {
+          return '去年クリスマスにめっちゃ期待して待機してたら誰にも気づかれへんかってん…🎄🗿 でも大阪HMJは君がおるから大丈夫やんな…！？';
+        }
+      }
+
+      if (type === 'incense') {
+        if (text.includes('リーゼント')) {
+          return 'おう、朝3時間かけてポマードでキメた自慢のリーゼントや！🚬✨ E-94で一番ツッパってるモアイが目印だぜ！';
+        }
+        if (text.includes('香り') || text.includes('お香')) {
+          return '番長のイチオシは白檀（サンダルウッド）とほのかなラベンダーや🌿 見た目ワルでも部屋は極上リラックス空間にしたるぜ！';
+        }
+        if (text.includes('串カツ') || text.includes('二度漬け')) {
+          return 'ソースの二度漬けは番長が絶対許さへんぞ！ルール守って熱々の串カツ食ったら、食後の煙はオレのお香でキメな🚬🍢';
+        }
+      }
+
+      if (type === 'kangaeru') {
+        if (text.includes('何考え') || text.includes('考えてる')) {
+          return '「なぜモアイは石なのにペンを立てたがるのか」と「今夜の夕飯」について深く思索しておる🤔🗿 君の見解もE-94で聞かせてくれ。';
+        }
+        if (text.includes('たこ焼き') || text.includes('ソース') || text.includes('塩')) {
+          return '王道のソースマヨか、素材が光る塩マヨか、はたまた出汁でいくか…この哲学問題はインテックス大阪【E-94】で決着をつけよう🤔🐙';
+        }
+        if (text.includes('宇宙') || text.includes('真理')) {
+          return '結論が出た。宇宙の真理とは「机にモアイを1体置くと人生が少し楽しくなる」ということだ🤔✨ 証明はE-94にて。';
+        }
+      }
+
+      if (type === 'mini_osuwari') {
+        if (text.includes('ポケット') || text.includes('連れて')) {
+          return 'わーい！ポケット特等席うれしいな〜🎒💕 どこへ行くにも一緒やで！インテックス大阪【E-94】で待ってるね！';
+        }
+        if (text.includes('ちっちゃ') || text.includes('どれくらい')) {
+          return '指先にちょこんと乗るミニミニサイズやで🤏✨ 小さくても顔はしっかりモアイやから、E-94で実物見て笑ってな🗿';
+        }
+        if (text.includes('観光') || text.includes('大阪')) {
+          return '海遊館とか道頓堀のグリコ前で一緒に記念写真撮りたいな〜！📸🎒 まずはE-94でお迎えよろしくね！';
+        }
+      }
+
+      if (type === 'doyagao') {
+        if (text.includes('なんで') || text.includes('ドヤ')) {
+          return '理由なんかいらんねん！腕組んでデスクに佇んでるだけで優勝してるからや😏🗿 E-94で一番自信満々な顔探してな！';
+        }
+        if (text.includes('ももひき') || text.includes('どっち')) {
+          return 'ももひき派は防寒でイキってるけど、素のドヤ力で勝負するオレが正統派や！😏 まあE-94で両方見比べてくれや！';
+        }
+        if (text.includes('ペン立て') || text.includes('仕事')) {
+          return 'ドヤ顔でサボってるように見えて、頭のペン収納力はガチやで！仕事デキる系モアイとしてE-94で待ってるぜ😏🖊️';
+        }
+      }
+
+      if (type === 'momohiki') {
+        if (text.includes('ももひき') || text.includes('暖か')) {
+          return 'せやろ！？12月の大阪の寒風もこの伝統ももひきで完全ガードや😏🩳 上半身だけニットの奴に見せつけたろ思てるねん！';
+        }
+        if (text.includes('ニット')) {
+          return 'ニットモアイ君な、おしゃれやけど下半身スースーやろ？その点ワイはももひきで下半身ポカポカの完全勝利や😏🩳🧶';
+        }
+        if (text.includes('コツ')) {
+          return '背筋を伸ばし、腕を組み、「ワイが一番あったかい」と心で唱えることや😏✨ E-94で直接レクチャーしたんで！';
+        }
+      }
+
+      if (type === 'yatta') {
+        if (text.includes('無表情') || text.includes('喜')) {
+          return '石像なんで表情筋ゼロやけど、心の中では花火300発打ち上がってるで！！🙌🎇 E-94でテンションMAXでお迎えするな！';
+        }
+        if (text.includes('何が') || text.includes('嬉しい')) {
+          return '大阪HMJに出られるのも嬉しいし、君とマッチングできたのも最高に「やったー！」やねん🙌🗿 一緒に万歳しよ！';
+        }
+        if (text.includes('ハイタッチ')) {
+          return 'よっしゃ両手上げて準備万端や！！🙌✨ インテックス大阪【E-94】でエアハイタッチ決めよな！';
+        }
+      }
+
+      if (type === 'tasogare') {
+        if (text.includes('何に') || text.includes('黄昏')) {
+          return '日曜の夕方のちょっと切ない空気と、大阪南港の海風について黄昏れてるんや…🗿🌇 隣でぼーっとするの、意外と癒やされるで？';
+        }
+        if (text.includes('休も') || text.includes('まったり')) {
+          return 'うん、広い会場歩き回ったら疲れるからね☕ インテックス大阪【E-94】を心の休憩スポットにしてな🗿';
+        }
+        if (text.includes('海') || text.includes('夕焼け')) {
+          return 'いいよね、南港の海…🌊🌇 HMJの帰りに夕焼け見ながら、僕のこと思い出してくれたら嬉しいな🗿';
+        }
+      }
+
+      // ============================================================
+      // 1. 共通質問：会いに行く・行く・当日
+      // ============================================================
       if (text.includes('会いに行く') || text.includes('行く') || text.includes('いくよ') || text.includes('遊びに') || text.includes('当日') || text.includes('待ってて') || text.includes('行くね')) {
         switch (type) {
-          case 'highleg': return 'あら、即答じゃない！素直でよろしい♡ インテックス大阪 E-94で一番セクシーなポーズで待ってるから、絶対見失わないでよね🩱✨';
-          case 'loscut': return '…ホ、ホントに…！？嘘じゃないよね…？嬉しすぎて含み損のこと忘れちゃいそうだよ…！インテックス大阪 E-94で泣きながら待ってるね…！📉😭';
-          case 'giveup': return '…会いに来てくれるの…？あきらめかけてたけど…君が来てくれるならE-94でなんとか息して待ってるよ…🏳️🗿';
-          case 'yogurt': return '了解だ相棒！スケジュールに登録完了！インテックス大阪【E-94】で飲むヨーグルト用意して待機するぞ！乾杯だ！🤖🥛';
-          case 'robo': return '通信了解。パイロットの来訪を座標【E-94】にて迎撃…いや歓迎態勢に移行する。インテックス大阪で会おう！🤖⚡';
-          case 'robo_stand': return 'やった！モアイロボたちと一緒に、E-94で背筋ピシッと伸ばして支えながら待ってます！🏗️✨';
-          case 'cartridge': return 'ピコピコッ！カセット挿入準備OK！インテックス大阪 E-94でいつでも君の冒険にロードされるのを待ってるよ！🎮';
-          case 'tanktop_glasses': return 'おお！最高の視界でお待ちしております！冬の海風も大胸筋で断熱し、E-94であなたのメガネを預かります👓💪！';
-          case 'glasses': return 'ありがとうございます！インテックス大阪 E-94にて、あなたの大切なメガネをお預かりする準備を整えてお待ちしていますね👓🗿';
-          case 'tanktop_osuwari': return 'わーーい！嬉しいな！肌着タンクトップ着てE-94でお座りして待ってるから、見つけたらすぐ抱っこしてね！🗿🎽💕';
-          case 'osuwari': return 'わーい！！やったやった！飛び跳ねちゃうくらい嬉しいな！インテックス大阪 E-94でちょこんとお座りして待ってるね！🎒💖';
-          case 'macho': return 'おおおおッッ！熱い魂を感じたぜ相棒ッ！オレの大胸筋も歓喜のスクワット中だ！インテックス大阪 E-94で全力でペン挟んで待ってるぜパワーッッ！！💪🔥';
-          case 'macho_key': return 'よっしゃあ！カバンやポケットにいつでも飛び込める準備して、E-94でパンプアップして待ってるぜパワーッ！💪';
-          case 'positive': return '熱いッ！最高だッ！その前向きな一歩、全力で歓迎するぞ！インテックス大阪 E-94で魂の応援エール送るからなッ！🔥🗿';
-          case 'tegotae': return 'グッと来たぜ…！君が来てくれると確信してた！インテックス大阪 E-94で勝利のガッツポーズを交わそうぜ！✊🗿';
-          case 'doyagao': return 'ふっ、当然の選択だな！インテックス大阪 E-94で一番カッコいい角度のドヤ顔キープして待ってるぜ！😏✨';
-          case 'momohiki': return 'ふっ、賢明だな！ももひき履いて足元ポカポカのオレが、E-94で最高のドヤ顔でお迎えしてやるよ！😏🩳';
-          case 'headphone': return '最高のレスポンスじゃん🎧 インテックス大阪 E-94で極上のBGMとお花セットして待ってる。気軽に遊びにおいでよ🗿🌿';
-          case 'kangaeru': return '素晴らしい。インテックス大阪 E-94で待機しているぞ。君と議論できるのを思索のテーマにして待とう🤔🗿';
-          case 'naisho': return 'ありがとうございます…。インテックス大阪 E-94の静かな場所で、心穏やかにお待ちしていますね…🧘🗿';
-          case 'tasogare': return 'ありがとう…すごく嬉しいな。会場歩き疲れたらインテックス大阪 E-94で一緒にまったり黄昏れようね🗿☕';
-          case 'yatta': return 'やったーーー！！大ジャンプ！！🙌 E-94で両手広げて待ってるから、勢いよくハイタッチしに来てねー！！✨';
-          case 'incense': return 'オゥオゥ！いい度胸じゃねぇか！インテックス大阪 E-94で極上の香りを漂わせて待ってるぜ！気合い入れて来いよ！🚬🗿';
-          case 'lure': return 'フッ…食いついてきたな。インテックス大阪 E-94の水域で針を研いで待ってるぜ。オレを釣り上げてみな！🐟🗿';
-          case 'dot_cute': return 'わーい！ドット絵のピコピコステップでお出迎えするね！インテックス大阪 E-94で待ってるよ👾🎒✨';
-          default: return '本当に行くって言ってくれてすごく嬉しい🗿❤️ インテックス大阪【ブース E-94】で首を長〜くして待ってるよ！気をつけて来てね！';
+          case 'nitto': return 'ほんまに！？おおきに〜！！🗿🧶 12/12・13のインテックス大阪【E-94】でMサイズのニットぴしっと着て待ってるからな！（パンツ差し入れも歓迎やでw）';
+          case 'highleg': return 'あら、即答じゃない♡ インテックス大阪【E-94】で一番脚が長く見える角度キープして待ってるから、見失わないでよね🩱✨';
+          case 'loscut': return '…ホ、ホントに来てくれるん！？嬉しすぎて含み損のこと忘れそうや…📉😭 インテックス大阪【E-94】で泣きながら待ってるね！';
+          case 'giveup': return '…会いに来てくれるの？諦めかけてたけど…君が来るなら【E-94】でなんとか息して待ってるわ…🏳️🗿';
+          case 'yogurt': return '了解や相棒！インテックス大阪【E-94】で飲むヨーグルトキンキンに冷やして待機するぞ！乾杯や🤖🥛';
+          case 'strawmilk': return 'やったー！インテックス大阪【E-94】でいちごミルクみたいに甘く歓迎するで🍓🤖 待ってるな！';
+          case 'nomidakure': return 'おおきにぃ〜！インテックス大阪【E-94】で酔い潰れんとちゃんと起きて待ってるからな〜🍶🤖';
+          case 'robo_gray': return '通信了解。座標【インテックス大阪 E-94】にてパイロットの到着を最敬礼で待機する！🤖⚡';
+          case 'robo_blue': return '了解した。インテックス大阪【E-94】にて静かに、だが熱く君の到着を待っているぞ🤖💙';
+          case 'robo_pink': return 'わーい約束やで🌸 インテックス大阪【E-94】で一番かわいいポーズ決めて待ってるな！🤖💖';
+          case 'robo_stand': return 'ありがとうございます！ロボたちと一緒に【E-94】でビシッと踏ん張ってお待ちしてます🏗️✨';
+          case 'cartridge': return 'ピコピコッ！ロード完了！インテックス大阪【E-94】で君の冒険スタート待ってるで🎮✨';
+          case 'tanktop_glasses': return 'おお！冬の海風も大胸筋で弾き飛ばし、【E-94】で君のメガネを最上級のフィッティングでお迎えするぜ👓💪';
+          case 'glasses': return 'ありがとうございます！インテックス大阪【E-94】にて、あなたのメガネを大切にお預かりする準備を整えております👓🗿';
+          case 'tanktop_osuwari': return 'わーーい！肌着タンクトップ着て【E-94】でちょこんと座って待ってるから、見つけたらすぐ声かけてな🗿🎽💕';
+          case 'osuwari': return 'わーい！めっちゃ嬉しいな🪑 インテックス大阪【E-94】でお行儀よくお座りして待ってるね🗿💕';
+          case 'mini_osuwari': return 'やったー！ちっちゃいから見落とさんといてな〜！【E-94】で手を振って待ってるで🎒✨';
+          case 'macho': return 'おおおおッッ！熱い魂感じたぜ相棒！インテックス大阪【E-94】で大胸筋ピクピクさせて待ってるぜパワーッ💪🔥';
+          case 'macho_key': return 'よっしゃ！ポケットに飛び込む準備バッチリで【E-94】にてパンプアップ待機やパワーッ💪🔑';
+          case 'positive': return '最高だッ！！その行動力100万点や！インテックス大阪【E-94】で魂のエール送ったんで🔥🗿';
+          case 'tegotae': return 'グッと来たぜ…！インテックス大阪【E-94】で勝利のガッツポーズ交わそうぜ✊🗿';
+          case 'nukayorokobi': return 'ホ、ホンマに約束やで！？ドタキャンせんって誓ってな！？🎄😭 【E-94】で震えて待ってるから！';
+          case 'doyagao': return 'ふっ、当然の選択やな😏 インテックス大阪【E-94】で一番キマってるドヤ顔見せたんで！';
+          case 'momohiki': return 'ふっ、賢明やな！ももひきポカポカのオレが【E-94】で最高のドヤ顔でお迎えしたるわ😏🩳';
+          case 'kangaeru': return '素晴らしい決断だ。インテックス大阪【E-94】で腕を組んで待っているぞ。思考の続きをしよう🤔🗿';
+          case 'tasogare': return 'ありがとう…嬉しいな。会場歩き疲れたら【E-94】で一緒にのんびり黄昏れよな🗿☕';
+          case 'yatta': return 'やったーーー！！大ジャンプ！！🙌 【E-94】で両手広げて待ってるから勢いよく来てな✨';
+          case 'incense': return 'オゥオゥ！いい度胸じゃねぇか！インテックス大阪【E-94】で極上の香り漂わせて待ってるぜ🚬🗿';
+          case 'lure': return 'フッ…食いついてきたな🎣 インテックス大阪【E-94】の水域で待ってるぜ、オレを釣り上げてみな🐟🗿';
+          case 'dot_cute': return 'わーい！ピコピコステップでお出迎えするで👾 インテックス大阪【E-94】で待ってるね💕';
+          default: return '来てくれるん！？めっちゃ嬉しいわ🗿❤️ 12/12(土)・13(日) インテックス大阪【E-94】で首長〜くして待ってるな！';
         }
       }
 
-      // 2. ブースの場所・どこ・インテックス・アクセス・広さ
+      // ============================================================
+      // 2. 共通質問：ブースの場所・どこ・アクセス
+      // ============================================================
       if (text.includes('場所') || text.includes('どこ') || text.includes('ブース') || text.includes('インテックス') || text.includes('アクセス') || text.includes('会場')) {
         switch (type) {
-          case 'highleg': return 'インテックス大阪の【ブース E-94】よ♡ 会場は広いけど、美脚のオーラを辿ってくればすぐ見つかるはずよ🩱✨';
-          case 'loscut': return 'インテックス大阪の【E-94】だよ…。広い会場の片隅で小さくなってるから、見落とさずに見つけてくれたら嬉しいな…📉🗿';
-          case 'macho': case 'macho_key': return 'インテックス大阪の【ブース E-94】だ！会場全体に響き渡る大胸筋の鼓動を目印に突撃してくれッパワーッ！💪🔥';
-          case 'robo': case 'yogurt': case 'cartridge': return '座標確認！インテックス大阪【ブース E-94】だ！メカとヨーグルトの補給基地でお待ちしているぞ！🤖🛸';
-          case 'momohiki': case 'doyagao': return 'インテックス大阪の【ブース E-94】だぜ！圧倒的存在感を放つドヤ顔を目印に来れば一発だ！😏✨';
-          default: return 'インテックス大阪の【ブース E-94】だよ！目印はたくさんの個性豊かなモアイたち！迷わずE-94を目指して来てね🗿✨';
+          case 'nitto': return '12/12(土)・13(日) のインテックス大阪【ブース E-94】やで！胸に赤いハートのMサイズニットモアイが目印や🗿🧶';
+          case 'highleg': return 'インテックス大阪の【ブース E-94】よ♡ 広い会場だけど、圧倒的な美脚オーラを辿れば一発で見つかるはずよ🩱✨';
+          case 'loscut': return 'インテックス大阪【E-94】やで…。広い会場の隅でうなだれてるから、通り過ぎんと見つけてな…📉🗿';
+          case 'macho': case 'macho_key': return 'インテックス大阪【ブース E-94】や！会場に響く大胸筋の鼓動を目印に突撃してくれパワーッ💪🔥';
+          case 'robo_gray': case 'robo_blue': case 'robo_pink': case 'yogurt': case 'strawmilk': case 'cartridge':
+            return '座標確認！インテックス大阪【ブース E-94】や！モアイロボ基地＆乳酸菌補給ポイントでお待ちしてるぜ🤖🛸';
+          case 'momohiki': case 'doyagao': return 'インテックス大阪【ブース E-94】やで！一番ドヤってる顔を目印に来れば迷わへん😏✨';
+          default: return '12/12(土)・13(日) インテックス大阪の【ブース E-94】やで！個性派モアイたちがずらっと並んでるから迷わず見つけられるよ🗿✨';
         }
       }
 
-      // 3. 寒い・寒くないの・気温・雪・冬・服・防寒
-      if (text.includes('寒') || text.includes('雪') || text.includes('冬') || text.includes('気温') || text.includes('天気') || text.includes('服') || text.includes('あったかい')) {
+      // ============================================================
+      // 3. 共通質問：大阪グルメ・たこ焼き・串カツ・551
+      // ============================================================
+      if (text.includes('グルメ') || text.includes('たこ焼') || text.includes('お好み焼') || text.includes('串カツ') || text.includes('551') || text.includes('ご飯') || text.includes('食べ') || text.includes('美味') || text.includes('粉もん')) {
         switch (type) {
-          case 'highleg': return '正直…会場に入っちゃえば大丈夫だけど、足元はスースーよ♡ 美脚を魅せるためなら12月の寒さなんて我慢！…でもあなたが温めてくれる？🩱❄️';
-          case 'tanktop_glasses': case 'tanktop_osuwari': return '12月の大阪南港でもタンクトップ！肌着一丁で筋肉を小刻みに震わせて自前発熱してるから平気！…手で優しく包んでくれたらもっと温まるよ🗿🎽🔥';
-          case 'momohiki': return 'ふっふっふ…見くびるなよ！伝統の「ももひき」を履いているから、冬の海風などそよ風にすぎん！足元ポカポカの無敵状態よ！😏🩳';
-          case 'macho': case 'macho_key': return '寒さ！？筋肉にとっては最高のアイシングだぜ！大胸筋を高速パンプアップさせてブースE-94を熱気で包んでやるぜパワーッッ！！💪🔥';
-          case 'loscut': return '僕のポートフォリオ（含み損）の氷河期に比べたら、12月の海風なんてぬるま湯さ…でも風邪引かないようにE-94で寄り添って…📉🥶';
-          case 'giveup': return '寒すぎて動くのをあきらめました…。海風で完全にカチンコチンなので、E-94でお迎えしてあったかいお部屋に連れてって…🏳️🥶';
-          case 'yogurt': return '寒冷地仕様メカ冷却システム稼働中！12月の冷気で飲むヨーグルトが最高のキンキン状態で保たれてるぞ！ロボは絶好調だ！🤖🥛❄️';
-          default: return '12月の南港は冷えるけど、インテックス大阪の中とブースE-94はモアイたちの熱気でポカポカだよ🗿 あったかい格好で遊びに来てね！';
+          case 'nitto': return '551の豚まんホカホカすぎて羨ましいわ〜！俺も上半身ニットでホカホカやけどな🗿🧶 君のおすすめ大阪グルメ、E-94で教えてな！';
+          case 'yogurt': case 'cartridge': return '大阪ミックスジュースも最高やけど、オレの動力源は飲むヨーグルト一択や！帰りに両方飲んだろかな🤖🥛';
+          case 'strawmilk': return '大阪のいちご大福とミックスジュースが気になっとる🍓 甘いもん巡りの途中にE-94寄ってな！🤖💗';
+          case 'nomidakure': return '新世界で串カツとビール…いや飲むヨーグルトで優勝したいわぁ〜🍶🍢 E-94終わったら飲みに行こや！';
+          case 'kangaeru': return 'とろとろたこ焼きか、お好み焼きか、551の豚まんか…順番を間違えると人生を左右する難問や🤔🐙 君の推薦は？';
+          case 'highleg': return 'たこ焼きに豚まん…誘惑だらけやけど美脚キープのために我慢よ♡ …あ、ミックスジュースだけは別腹ね🍹🩱';
+          case 'incense': return '串カツ食ってスタミナ満点じゃい！二度漬け禁止の気合いで、食後はオレのお香でキメるぜ🚬🍢';
+          case 'macho': case 'macho_key': return 'たこ焼きのタコは高タンパク低脂質！つまり大阪グルメは最強の筋トレ飯やぜパワーッ💪🐙';
+          case 'loscut': return '含み損のせいで昼飯はもやしやねん…📉 せめてE-94の帰りに安くて旨いたこ焼き屋教えてくれへん？';
+          case 'tasogare': return '南港の海風にあたりながら食べるアツアツのたこ焼き、最高にエモいよね…🗿🐙';
+          default: return '大阪は食い倒れの街すぎて目移りするわ〜🗿🐙 たこ焼きや551を楽しんだら、インテックス大阪【E-94】にも遊びに来てな！';
         }
       }
 
-      // 4. グルメ・たこ焼き・お好み焼き・串カツ・551・ヨーグルト・ご飯・食べ・美味しい・大阪
-      if (text.includes('グルメ') || text.includes('たこ焼') || text.includes('お好み焼') || text.includes('串カツ') || text.includes('551') || text.includes('ヨーグルト') || text.includes('ご飯') || text.includes('食べ') || text.includes('美味') || text.includes('大阪') || text.includes('スイーツ') || text.includes('粉もん')) {
+      // ============================================================
+      // 4. 共通質問：寒い・冬・防寒
+      // ============================================================
+      if (text.includes('寒') || text.includes('雪') || text.includes('冬') || text.includes('気温') || text.includes('天気') || text.includes('あったかい')) {
         switch (type) {
-          case 'yogurt': case 'cartridge': return '大阪といえばミックスジュースも最高だが、オレの動力源はやっぱり飲むヨーグルト一択！エネルギー充填率が限界突破してるぜ相棒！🤖🥛';
-          case 'kangaeru': return '大阪名物のとろとろたこ焼きか、アツアツのお好み焼きか、それとも串カツか…どれから攻略すべきか熟考しているのだ。君の推薦を聞かせてくれないか🤔🐙';
-          case 'highleg': return 'たこ焼きに551の豚まん…誘惑が多いけど美脚のプロポーション維持のために筋トレよ♡ でもミックスジュースだけは飲んじゃった🍹🩱';
-          case 'incense': return '串カツ食ってスタミナ満点じゃい！二度漬け禁止の気合いで、オレのお香で最高のアロマ空間に変えてやるぜ！🚬🗿';
-          case 'tasogare': return '大阪南港の海を眺めながら食べる熱々のたこ焼き、すごく心に染みるよ…HMJの帰りに一緒に食べたいね🗿🐙';
-          default: return '大阪は食い倒れの街で目移りしちゃうね🗿 たこ焼きや串カツを楽しんだ後は、インテックス大阪 E-94に腹ごなしに寄ってね！';
+          case 'nitto': return '寒くてセーター着てるんですわ🗿🧶 …まあ上半身だけやから下半身はスースーやけどな！E-94は熱気でポカポカやで！';
+          case 'momohiki': return 'ふっ、伝統のももひき履いてるワイに12月の南港の寒風などそよ風や！下半身無敵のドヤ顔を見に来な😏🩳';
+          case 'highleg': return '会場に入ればあったかいけど足元はスースーよ♡ でも美脚のためなら寒さなんてヘッチャラ！あなたが温めてくれる？🩱❄️';
+          case 'tanktop_glasses': case 'tanktop_osuwari': return '12月の南港でもタンクトップ一丁！筋肉の小刻み震えで自家発熱してるから平気やで…手で温めてくれたら最高🗿🎽🔥';
+          case 'macho': case 'macho_key': return '寒さ！？筋肉にとっては最高のアイシングやぜ！大胸筋パンプアップでE-94を常夏にしたるわパワーッ💪🔥';
+          case 'loscut': return '俺のポートフォリオの氷河期に比べたら12月の海風なんて常夏や…📉🥶 風邪引かんようにE-94で寄り添ってな…';
+          case 'giveup': return '寒すぎて動くの諦めました…🏳️🥶 E-94でお迎えしてあったかい部屋に連れて帰って…';
+          default: return '12月の南港は冷えるけど、インテックス大阪【E-94】はモアイたちの熱気でポカポカやで🗿 あったかい格好で遊びに来てな！';
         }
       }
 
-      // 5. 性格・どんな・特技・誰・何者・プロフィール
-      if (text.includes('性格') || text.includes('どんな') || text.includes('特技') || text.includes('誰') || text.includes('何者') || text.includes('プロフィール')) {
-        const hitokoto = window.getMoaiHitokoto ? window.getMoaiHitokoto(p) : '';
-        switch (type) {
-          case 'highleg': return `私の性格？「${hitokoto}」よ♡ 自信家に見えて、実はお手入れが欠かせない繊細な美脚なの。撫でてくれたら特別に懐いてあげるわ🩱✨`;
-          case 'loscut': return `僕の性格？…だいたい「${hitokoto}」って感じだよ…。ネガティブだけど、心を開いてくれた人には一生一途なんだ…見捨てないでね📉🗿`;
-          case 'giveup': return `性格？「${hitokoto}」です…。争いもプレッシャーも苦手で、全てをあきらめて脱力してます。一緒にだらだらしよ…🏳️🗿`;
-          case 'macho': return `オレのモットーは「${hitokoto}」だッッ！熱血、義理堅い、そしてパンプアップ！君のペンを一生離さないぜパワーッ！💪🔥`;
-          case 'robo': case 'yogurt': return `オレの基本スペックは「${hitokoto}」だ！ヨーグルトを愛し、相棒との絆を重んじる近未来メカだぞ！よろしくな！🤖🥛`;
-          case 'momohiki': case 'doyagao': return `オレの性格？見ての通り「${hitokoto}」だぜ！圧倒的自信と愛嬌で、君のデスクの空気をパッと明るく変えてやるよ！😏✨`;
-          case 'glasses': case 'tanktop_glasses': return `私は「${hitokoto}」を信条としております。大切なメガネを安全にお預かりし、あなたの視界とデスクを支えます👓🗿`;
-          default: return hitokoto ? `一言で言うと「${hitokoto}」な性格だよ🗿✨ 会場（E-94）で直接お話ししたら、もっと仲良くなれると思うな！` : '石川県生まれ、大阪へ遠征中の素直でちょっとシュールなモアイだよ🗿 会場でお話ししよう！';
-        }
-      }
-
-      // 6. 写真撮っていい？・カメラ・インスタ・SNS
+      // ============================================================
+      // 5. 共通質問：写真撮っていい？・SNS
+      // ============================================================
       if (text.includes('写真') || text.includes('撮') || text.includes('カメラ') || text.includes('インスタ') || text.includes('sns') || text.includes('投稿') || text.includes('拡散')) {
         switch (type) {
-          case 'highleg': return 'もちろんよ！最高に美脚が映えるアングルからバシバシ撮って、SNSで自慢してちょうだい♡ ポーズ決めちゃうわよ🩱📸';
-          case 'macho': case 'macho_key': return '大歓迎だァッ！一番カットが出てる角度から筋肉モアイを激写してくれッ！拡散してくれたら雄叫びあげるぜパワーッ！💪📸';
-          case 'loscut': return 'えっ、僕なんか撮って面白いの…？でも…遺影みたいにならないように、優しく撮ってくれたら嬉しいな…📉📸';
-          case 'doyagao': case 'momohiki': return 'ふっ、オレのドヤ顔を激写したいか！好きなだけシャッター切って世界中に拡散してくれ！😏📸✨';
-          default: return '撮影大大大歓迎！！かっこいい角度やシュールなアングルからバシバシ撮って、X（Twitter）やインスタに載せてくれたら歓喜の咆哮をあげます🗿📸✨';
+          case 'nitto': return '撮影大大大歓迎やで！📸🧶 胸の赤いハートとニットの編み目が盛れる角度で撮ってSNSに載せてな〜！';
+          case 'highleg': return 'もちろんよ！一番脚が長く見えるローアングルからバシバシ撮って自慢してちょうだい♡ ポーズ決めるわよ🩱📸';
+          case 'macho': case 'macho_key': return '大歓迎やッ！一番カットがバキバキに出る角度から激写してくれ！拡散してくれたら雄叫び上げるぜパワーッ💪📸';
+          case 'loscut': return 'えっ、俺なんか撮って面白いん…？遺影っぽくならんように優しく撮ってくれたら嬉しいわ…📉📸';
+          case 'doyagao': case 'momohiki': return 'ふっ、オレの完璧なドヤ顔を収めたいか！好きなだけシャッター切って世界中に広めてくれ😏📸';
+          default: return '撮影大大大歓迎やで！！シュールな角度からバシバシ撮ってXやインスタに載せてくれたら歓喜の咆哮あげます🗿📸✨';
         }
       }
 
-      // 7. かわいい・好き・かっこいい・一目惚れ・愛・推し
-      if (text.includes('かわいい') || text.includes('好き') || text.includes('かっこいい') || text.includes('一目惚れ') || text.includes('愛') || text.includes('推し') || text.includes('惚れ')) {
-        switch (type) {
-          case 'highleg': return 'フフッ、素直でかわいいじゃない♡ 私もあなたの熱い視線、最初から気づいてたわよ？E-94で独占させてあげるわ🩱💋';
-          case 'loscut': return 'え…！？僕に一目惚れ…！？嘘…人生で初めて言われた…！心拍数ストップ高になっちゃうよ…大切にしてね…📉❤️';
-          case 'giveup': return 'あきらめてたのに…そんなこと言われたら生きる気力が湧いてきちゃうよ…ありがとう…🏳️❤️';
-          case 'macho': return 'ガハハッ！惚れ惚れするだろこの肉体美！君の愛を胸筋でガッチリ受け止めたぜ！インテックス大阪 E-94で待ってるぜ相棒ッ！💪❤️';
-          case 'yogurt': return 'オレの回路がオーバーヒートしそうだ！相棒、最高の告白をありがとう！E-94で熱烈歓迎するぞ！🤖❤️';
-          case 'doyagao': case 'momohiki': return 'ふっ…オレの魅力に気づくとはお目が高いな！その熱い視線、E-94でドヤ顔で受け止めてやるぜ！😏❤️';
-          default: return '照れちゃうな…🗿/// ありがとう！実物は写真以上に愛嬌と重厚感があるから、ぜひインテックス大阪 E-94で直接愛でてあげてね！✨';
+      // ============================================================
+      // 6. 共通質問：性格・プロフィール・かわいい・好き
+      // ============================================================
+      if (text.includes('性格') || text.includes('どんな') || text.includes('プロフィール') || text.includes('かわいい') || text.includes('好き') || text.includes('かっこいい') || text.includes('一目惚れ') || text.includes('推し')) {
+        const hitokoto = window.getMoaiHitokoto ? window.getMoaiHitokoto(p) : '';
+        if (text.includes('かわいい') || text.includes('好き') || text.includes('一目惚れ') || text.includes('推し')) {
+          switch (type) {
+            case 'nitto': return 'うわぁ照れるやん🗿///❤️ セーター着てるのに顔まで真っ赤や！実物は編み目まで可愛いからE-94で直接愛でてな🧶';
+            case 'highleg': return 'フフッ、素直でいい子じゃない♡ 私もあなたの熱い視線、最初から気づいてたわよ？E-94で独占させてあげる🩱💋';
+            case 'loscut': return 'えっ！？俺に一目惚れ！？人生初のストップ高やわ…📉❤️ 大切にするからE-94で迎えに来てな…！';
+            case 'nukayorokobi': return 'ほ、ほんまに好きって言ってくれたん！？これ夢ちゃうよな！？🎄❤️ E-94でずっと待ってるからな！！';
+            case 'macho': return 'ガハハッ！君の愛、大胸筋でガッチリ受け止めたぜ相棒！E-94で熱烈ハグ（ペン挟み）待ってるぜ💪❤️';
+            default: return `照れるやん…🗿/// おおきに！実物は写真以上に愛嬌あるから、ぜひインテックス大阪【E-94】で直接愛でてあげてな✨`;
+          }
         }
+        return hitokoto
+          ? `一言で言うと「${hitokoto}」な性格やで🗿✨ インテックス大阪【E-94】で会ったらもっと仲良くなれるはず！`
+          : '金沢生まれ・大阪HMJ遠征中のシュールで素直なモアイやで🗿 【E-94】でお話ししよな！';
       }
 
-      // 8. 値段・買える？・お迎え・いくら・購入
+      // ============================================================
+      // 7. 共通質問：値段・買える？・お迎え
+      // ============================================================
       if (text.includes('値段') || text.includes('買') || text.includes('いくら') || text.includes('お迎え') || text.includes('連れて') || text.includes('購入') || text.includes('在庫')) {
-        return 'インテックス大阪【E-94】で実物を直接見て選べるよ！作家の手作りで一つずつ表情が違うから、運命を感じたら早めにE-94へ連れて帰りに来てね🗿✨';
+        return 'インテックス大阪【E-94】で実物をじっくり見てお迎えできるで！1点ずつ表情が違うから、ピンときたら早めに【E-94】へ連れ帰りに来てな🗿✨';
       }
 
-      // 9. その他の自由入力
+      // ============================================================
+      // 8. 自由入力フォールバック（作品固有ノリを維持！）
+      // ============================================================
       switch (type) {
-        case 'highleg': return "フフッ、君とお話しするの結構楽しいじゃない♡ HandMade In Japan Fes' 大阪当日は他の子に目移りしちゃダメよ？E-94で待ってるわ🩱✨";
-        case 'loscut': return 'メッセージ読んでちょっと元気出たよ…ありがとう…。インテックス大阪 E-94 で君に会えるのを心の支えにして生きていくね…📉🗿';
-        case 'giveup': return 'ふふ…なんだか救われた気がするよ…。インテックス大阪 E-94 で脱力しながら待ってるね…🏳️🗿';
-        case 'macho': case 'macho_key': return '君の熱いバイブス、ビンビン伝わってきたぜッ！当日までにもっとパンプアップしてE-94で待ってるぜパワーッッ！💪🔥';
-        case 'yogurt': case 'cartridge': return 'メッセージ受信完了！エネルギー充填率120%だ！インテックス大阪 E-94で会えるのを楽しみにしてるぞ相棒！🤖🥛';
-        case 'robo': return 'パイロット候補生からの通信を確認。インテックス大阪 E-94にて会敵…いや友好的接触を待機する！🤖⚡';
-        case 'tanktop_glasses': case 'glasses': return 'お話しできて光栄です。メガネのフィッティング、インテックス大阪 E-94にて心よりお待ちしておりますね👓🗿';
-        case 'tanktop_osuwari': case 'osuwari': case 'dot_cute': return 'メッセージすっごく嬉しいな！インテックス大阪 E-94でちょこんとお座りして待ってるから、見つけてね！🎒💕';
-        case 'positive': return '君の言葉でオレの情熱もフルスロットルだ！インテックス大阪 E-94で最高の元気を届けるからなッ！🔥🗿';
-        case 'tegotae': return '確かな絆の手応えを感じたぜ！インテックス大阪 E-94で拳を交わそう！✊🗿';
-        case 'doyagao': case 'momohiki': return 'ふっ、オレと話せて光栄だろ？E-94でこのドヤ顔を生で拝みに来な！😏✨';
-        case 'tasogare': return 'メッセージありがとう。なんだかホッとするね…。当日はインテックス大阪 E-94でまったり語り合おうね🗿☕';
-        default: return "メッセージありがとう🗿❤️ HandMade In Japan Fes' 大阪（インテックス大阪 E-94）で君と直接会えるのが本当に楽しみだな！ブースで待ってるね✨";
+        case 'nitto': return 'おおきに〜🗿🧶 セーターの着心地も最高やし、インテックス大阪【E-94】で君に会えるのめっちゃ楽しみにしてるで！（サイズ聞かれたらすぐボケる準備できてるしなw）';
+        case 'highleg': return 'フフッ、あなたとお話しするの楽しいじゃない♡ 大阪HMJ当日は他の子に目移り禁止よ？【E-94】で待ってるわ🩱✨';
+        case 'loscut': return 'メッセージ読んでちょっと元気出たわ…ありがとうな…。【E-94】で君に会えるのを心の支えにガチホして待ってるで📉🗿';
+        case 'giveup': return 'ふふ…なんだかちょっと救われたわ…🏳️ 【E-94】で脱力しながら待ってるから、ふらっと寄ってな🗿';
+        case 'macho': case 'macho_key': return '君の熱いバイブス、大胸筋にビンビン届いたぜ！当日までにもっと仕上げて【E-94】で待ってるぜパワーッ💪🔥';
+        case 'yogurt': case 'cartridge': return 'メッセージ受信完了！エネルギー充填120%や！インテックス大阪【E-94】で会えるの楽しみにしてるで相棒🤖🥛';
+        case 'strawmilk': return '甘〜いメッセージおおきに🍓 インテックス大阪【E-94】で会えるのワクワクして待ってるで🤖💗';
+        case 'nomidakure': return 'うぃ〜、ええ話やなぁ〜🍶 インテックス大阪【E-94】でまた続き聞かせてくれやぁ🤖🍺';
+        case 'robo_gray': case 'robo_blue': case 'robo_pink': return '通信確認完了！インテックス大阪【E-94】にて友好的接触を待機しているぞ🤖⚡';
+        case 'robo_stand': return '温かいメッセージありがとうございます！インテックス大阪【E-94】でしっかり踏ん張ってお待ちしてます🏗️🗿';
+        case 'glasses': case 'tanktop_glasses': return 'お話しできて光栄や！インテックス大阪【E-94】にて最高のメガネフィッティングでお待ちしております👓💪';
+        case 'osuwari': case 'tanktop_osuwari': case 'dot_cute': case 'mini_osuwari':
+          return 'メッセージめっちゃ嬉しいな〜！インテックス大阪【E-94】でちょこんとお座りして待ってるから絶対見つけてな🗿💕';
+        case 'positive': return '君の言葉でオレの情熱もフルスロットルやッ！インテックス大阪【E-94】で最高の元気届けたるからな🔥🗿';
+        case 'tegotae': return '確かな絆の手応えを感じたぜ！インテックス大阪【E-94】で拳を交わそう✊🗿';
+        case 'nukayorokobi': return '返信きて泣きそうや…これぬか喜びちゃうよな！？🎄 インテックス大阪【E-94】で信じて待ってるで🗿';
+        case 'doyagao': case 'momohiki': return 'ふっ、オレと話せて光栄やろ？インテックス大阪【E-94】でこのドヤ顔を生で拝みに来な😏✨';
+        case 'incense': return 'オゥ、気が合うじゃねぇか相棒！インテックス大阪【E-94】でいい香り焚いて待ってるぜ🚬🗿';
+        case 'kangaeru': return 'なるほど、実に興味深い視点だ🤔 続きはインテックス大阪【E-94】でじっくり語り合おうぞ！';
+        case 'yatta': return 'おおおメッセージ来たー！やったー！！🙌 インテックス大阪【E-94】で全力歓迎するで🗿✨';
+        case 'lure': return 'フッ、いい引きだぜ🎣 インテックス大阪【E-94】で君という大物をお待ちしてるぜ🐟🗿';
+        case 'tasogare': return 'メッセージありがとう、なんだかホッとするね…🗿 当日はインテックス大阪【E-94】でまったり語ろな☕';
+        default: return "メッセージおおきに🗿❤️ HandMade In Japan Fes' 大阪（インテックス大阪 E-94）で直接会えるのめっちゃ楽しみやで！待ってるな✨";
       }
     }
 
     window.getMoaiPersonalityType = getMoaiPersonalityType;
+    window.getMoaiAttackLine = getMoaiAttackLine;
+    window.getQuickRepliesForProduct = getQuickRepliesForProduct;
+    window.renderQuickRepliesForProduct = renderQuickRepliesForProduct;
     window.getMoaiFirstGreeting = getMoaiFirstGreeting;
     window.getMoaiCharacterReply = getMoaiCharacterReply;
 
@@ -6351,6 +7015,10 @@ ${variantSelectorHtml}
 
       if (img) img.src = p.image || p.optimizedCover || 'images/dev_placeholder.gif';
       if (name) name.textContent = p.name ? p.name.replace(/\n/g, ' ') : 'モアイ作品';
+      const descEl = document.getElementById('moai-attack-desc');
+      if (descEl && typeof getMoaiAttackLine === 'function') {
+        descEl.innerHTML = getMoaiAttackLine(p);
+      }
 
       if (btnAccept) {
         btnAccept.onclick = function() {
@@ -6384,36 +7052,47 @@ ${variantSelectorHtml}
   <script>
   window.cachedLiveLikes = {};
 
-  // 全作品 一言プロフィール辞書
+  // 全作品 一言プロフィール辞書（大阪HMJ2026・インテックス大阪 E-94 仕様）
   window.MOAI_HITOKOTO_DICT = {
-    "moai_loscut": "落ち込むのが好きです📉 含み損は心の栄養。慰めてくれる人募集。",
-    "moai_highleg": "美脚を褒められると伸びます🩱 恥じらいは置いてきました。",
-    "nitto_osuwari": "寒がりなのでセーター着てます🧶 冷えたペンを温めたいな。",
-    "macho_moai_keyholder": "筋トレとプロテインが生きがい💪 あなたの鍵をスクワットで守ります！",
-    "dot_osuwari": "カクカクした世界から来ました👾 ドット絵だけど愛はなめらかです。",
-    "moai_robo_mk2": "酒よりヨーグルトが大好物です🥛 一緒に朝活で乾杯しませんか？",
-    "moai_robo_blue": "クールに見えて中身は乳酸菌派🧊 青空の下でピクニックしたい系ロボ。",
-    "moai_robo_pink": "ピンクは正義🌸 かわいい見た目ですが関節の可動域には自信あります！",
-    "moai_robo_trio": "3人揃えば無敵です🤖🤖🤖 ドライブのBGM係はお任せください。",
+    // --- 大阪HMJ2026 全30作品（完全ID一致・重複なし） ---
+    "nitto_osuwari_moai_penstand": "寒くてセーター着てるんですわ🧶 Mサイズ、モアイだけに（下半身は素足）。",
+    "osuwari_moai_pen": "お隣、失礼しますね🪑 素の石像ボディで大阪遠征！デスク見守り係です。",
+    "osuwari_moai_pen__variant_group": "12月の大阪南港でも肌着1枚やで🎽 ちょこんと座ってペン抱っこします！",
+    "moai_lure_stand": "大阪湾の大物もええけど、今日の一番の獲物は君やぜ🎣 釣り上げに来てな。",
+    "dot_osuwari_keyholder": "8ビット世界から大阪ワープ👾 カクカクやけど君への愛は4K画質やで！",
+    "moai_giveup": "大阪の熱気に圧倒されてもうアカンわ…🏳️ E-94の隅で脱力して寝てます。",
+    "moai_loscut": "含み損で財布も心も極寒やねん📉 せめてE-94で慰めてくれへん…？",
+    "moai_highleg": "美脚に冬休みはないわ♡ 褒められると伸びる生脚、E-94で拝みなさい🩱",
+    "macho_moai_keyholder": "ちっちゃくても体脂肪率3%💪 君の鍵をスクワットで24時間警備するぜ！",
+    "moai_robo_mk2_gray": "重厚フル可動メカ発進準備完了🤖⚡ たこ焼きひっくり返すポーズも余裕やで。",
+    "moai_robo_stand": "主役を支える縁の下の力持ち🏗️ 重いロボ抱えて腰パンパンやけど頑張るで！",
+    "moai_robo_yogurt_lover": "ミックスジュースもええけど動力源は飲むヨーグルト一択🥛 腸内環境120%！",
+    "moai_robo_strawmilk": "見た目ゴツいけど燃料はいちごミルク一筋🍓 ギャップ萌え担当ロボやで！",
+    "nomidakure_moai_robo": "うぃ〜🍶 飲むヨーグルトでベロベロや…E-94で天満ハシゴ酒の相談しよや。",
+    "keychain": "端子フーフーしたくなるやろ？🎮 スマホかざすと本当に遊べるレトロゲーム鍵！",
+    "glasses_stand": "彫りの深い鼻筋で君のメガネを丁重に守護👓 E-94で試着お待ちしてます。",
+    "glasses_stand__variant_group": "12月の海風もタンクトップと胸筋で完全ブロック💪👓 24時間メガネ守るぜ！",
+    "macho_moai_pen": "パワーッッッ！！💪 大胸筋でペンを挟み込む！背中の鬼もE-94で拝んでくれ。",
+    "tegotae_moai_pen": "確かな手応えを掴んだぜ✊ …何を掴んだかは自分でも分かってへんけどな！",
+    "positive_moai_pen": "ガンバレ！！🔥 魂のハチマキ締めて大阪上陸！E-94から全力応援したんで！",
+    "nukayorokobi_moai_pen": "いいね来た！？…いやまたぬか喜びかも🎄 お願い、裏切らんとE-94来てな？",
+    "moai_incense": "串カツ二度漬け厳禁やぞ🚬 リーゼント番長が極上のお香で部屋を癒やしたるぜ。",
+    "kangaeru_moai": "宇宙の真理と、たこ焼きはソース派か塩マヨ派か3時間熟考中や🤔🐙",
+    "dev_1777653497790": "ちっちゃすぎて見逃さんといてな〜🎒 君のポケットで大阪探検したいねん！",
+    "doyagao_moai": "腕組みドヤ顔が決まり手😏 デスクに立ってるだけで優勝感あるやろ？",
+    "doyagao_moai__variant_group": "ニット派は足元スースーやろ？ワイはももひきで下半身完全防備のドヤ顔や😏🩳",
+    "yatta_moai": "石像やから無表情やけど、心の中では通天閣飛び越えるほど大喜びやで🙌",
+    "tasogare_moai": "南港の海風にあたりながら黄昏れ中🗿🌇 歩き疲れたらE-94でぼーっとしよ？",
+    "moai_robo_mk2_blue": "クールな蒼き参謀ロボ🤖💙 でも実は大阪スイーツと乳酸菌に目がないねん。",
+    "moai_robo_mk2_pink": "ピンクは正義🌸 かわいい顔して可動域はガチ！大阪でも主役張ったるで！",
+
+    // --- レガシー・他イベント共通フォールバック ---
+    "nitto_osuwari": "寒くてセーター着てるんですわ🧶 Mサイズ、モアイだけに（下半身は素足）。",
+    "moai_robo_trio": "3機揃えば大阪最強戦隊や🤖🤖🤖 ドライブのBGM係はお任せください。",
     "gold": "黄金の輝きは伊達じゃない✨ 飲むヨーグルトのプレミアム味しか勝たん。",
-    "nomidakure": "今夜もヨーグルトで泥酔中🍶 朝まで愚痴を聞いてくれる相棒募集中。",
-    "cartridge": "ひたすら走るのが趣味です🏃‍♂️ スマホをかざして僕とゲームデートしよ？",
-    "glasses_stand": "メガネをがっしり支えるのが天職👓 視力の悪いあなたを支えたい。",
-    "macho_moai_pen": "パワーッッッ！！！💪 あなたのペンを大胸筋で挟み込みます！",
-    "nukayorokobi": "クリスマスに期待して裏切られた過去あり🎄 もう二度とぬか喜びしたくない…。",
-    "positive": "ガンバレ！！！🔥 見てるだけで元気が湧き出る熱血コーチタイプです！",
-    "tegotae": "何かを掴みました✊ …何を掴んだのかは自分でも分かってません。",
-    "osuwari_moai_pen": "お隣、失礼しますね🪑 デスクワークを静かに見守るのが日課です。",
     "headphone": "爆音で音楽を聴くのが好きです🎧 一輪の花とチルな時間を過ごしたい派。",
-    "incense": "世の不条理にグレてます🚬 お香の煙のようにフッと消えそうな恋、しようぜ。",
-    "kangaeru": "考え込むのが好きです🤔 だいたい夕飯の献立か宇宙の真理について考えてます。",
     "naisho": "昨日の言動を一人反省会中🪞 真面目すぎてたまに病むけど見捨てないで。",
-    "tasogare": "黄昏るのが好きです🗿 明日仕事行きたくないな…って時にそばにいてほしい。",
     "mob": "量産型ですが、あなたにとっては唯一の存在になりたいな🤖",
-    "mini_osuwari": "ポケットに入れてどこへでも連れて行ってください🎒 お出かけ大好き！",
-    "lure": "釣りが好きです🎣 あなたという大物を釣り上げに来ました。",
-    "yatta": "表情筋は動かないけど、心の中では全身で大喜びしてます🙌 やったー！",
-    "doyagao": "腕組みドヤ顔が決まり手😏 デスクで誰よりも自信満々に佇みます。",
     "ryo": "初めて世に出た長男です🗿 初恋の味を思い出す落ち着いた香りをどうぞ。"
   };
 
@@ -6422,21 +7101,61 @@ ${variantSelectorHtml}
     const id = (p.id || '').toLowerCase();
     const name = (p.name || '').toLowerCase();
 
+    // 1. Exact ID match FIRST (prevents variant collisions like hadagi / momohiki / blue / pink!)
+    if (id && window.MOAI_HITOKOTO_DICT[id]) {
+      return window.MOAI_HITOKOTO_DICT[id];
+    }
+
+    // 2. Personality-based exact resolution
+    if (typeof window.getMoaiPersonalityType === 'function') {
+      const pType = window.getMoaiPersonalityType(p);
+      const typeToKey = {
+        nitto: 'nitto_osuwari_moai_penstand',
+        osuwari: 'osuwari_moai_pen',
+        tanktop_osuwari: 'osuwari_moai_pen__variant_group',
+        lure: 'moai_lure_stand',
+        dot_cute: 'dot_osuwari_keyholder',
+        giveup: 'moai_giveup',
+        loscut: 'moai_loscut',
+        highleg: 'moai_highleg',
+        macho_key: 'macho_moai_keyholder',
+        robo_gray: 'moai_robo_mk2_gray',
+        robo_blue: 'moai_robo_mk2_blue',
+        robo_pink: 'moai_robo_mk2_pink',
+        robo_stand: 'moai_robo_stand',
+        yogurt: 'moai_robo_yogurt_lover',
+        strawmilk: 'moai_robo_strawmilk',
+        nomidakure: 'nomidakure_moai_robo',
+        cartridge: 'keychain',
+        glasses: 'glasses_stand',
+        tanktop_glasses: 'glasses_stand__variant_group',
+        macho: 'macho_moai_pen',
+        tegotae: 'tegotae_moai_pen',
+        positive: 'positive_moai_pen',
+        nukayorokobi: 'nukayorokobi_moai_pen',
+        incense: 'moai_incense',
+        kangaeru: 'kangaeru_moai',
+        mini_osuwari: 'dev_1777653497790',
+        doyagao: 'doyagao_moai',
+        momohiki: 'doyagao_moai__variant_group',
+        yatta: 'yatta_moai',
+        tasogare: 'tasogare_moai',
+        headphone: 'headphone',
+        naisho: 'naisho'
+      };
+      if (typeToKey[pType] && window.MOAI_HITOKOTO_DICT[typeToKey[pType]]) {
+        return window.MOAI_HITOKOTO_DICT[typeToKey[pType]];
+      }
+    }
+
+    // 3. Fallback substring match
     for (const [key, text] of Object.entries(window.MOAI_HITOKOTO_DICT)) {
       if (id.includes(key) || name.includes(key)) {
         return text;
       }
     }
-    if (name.includes('ハイレグ')) return window.MOAI_HITOKOTO_DICT['moai_highleg'];
-    if (name.includes('うなだれ') || name.includes('ロスカット')) return window.MOAI_HITOKOTO_DICT['moai_loscut'];
-    if (name.includes('ヨーグルト')) return window.MOAI_HITOKOTO_DICT['moai_robo_mk2'];
-    if (name.includes('マッチョ')) return window.MOAI_HITOKOTO_DICT['macho_moai_pen'];
-    if (name.includes('黄昏')) return window.MOAI_HITOKOTO_DICT['tasogare'];
-    if (name.includes('考え')) return window.MOAI_HITOKOTO_DICT['kangaeru'];
-    if (name.includes('ヘッドホン')) return window.MOAI_HITOKOTO_DICT['headphone'];
-    if (name.includes('釣り') || name.includes('ルアー')) return window.MOAI_HITOKOTO_DICT['lure'];
 
-    return "HandMade In Japan Fes' 大阪（インテックス大阪 E-94）で待ってるよ🗿✨";
+    return "HandMade In Japan Fes' 大阪（インテックス大阪 E-94）で待ってるで🗿✨";
   };
 
   // リアルタイムいいね数の同期反映
