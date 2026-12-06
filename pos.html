@@ -1872,8 +1872,8 @@
               <div style="display:flex; flex-direction:column; gap:8px;">
                 <div style="width:100%; height:330px; background:radial-gradient(circle at center, #1b2030 0%, #0a0c12 100%); border:2px solid rgba(0,210,255,0.4); border-radius:12px; overflow:hidden; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 30px rgba(0,0,0,0.8);">
                   
-                  <!-- アスペクト比プレビュー枠 (CSS aspect-ratio で可変) -->
-                  <div id="img-preview-frame" style="width:min(310px, 100%); height:min(310px, 100%); aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; border-radius:8px; border:1.5px dashed rgba(0,210,255,0.5); box-shadow:0 0 20px rgba(0,0,0,0.8); transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1); background:#000;">
+                  <!-- アスペクト比プレビュー枠 (CSS aspect-ratio で可変・クリックで全画面ズーム拡大) -->
+                  <div id="img-preview-frame" onclick="openImageLightbox()" title="クリックで全画面ズーム拡大（質感チェック）" style="cursor:zoom-in; width:min(310px, 100%); height:min(310px, 100%); aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; border-radius:8px; border:1.5px dashed rgba(0,210,255,0.5); box-shadow:0 0 20px rgba(0,0,0,0.8); transition:all 0.25s cubic-bezier(0.4, 0, 0.2, 1); background:#000;">
                     <img id="img-pos-preview" src="" style="width:100%; height:100%; object-fit:cover; object-position:50% 50%;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
                   </div>
 
@@ -1881,6 +1881,11 @@
                   <div id="img-preview-badge-status" style="position:absolute; top:8px; left:8px; background:rgba(0,0,0,0.8); backdrop-filter:blur(6px); color:gold; font-size:11px; font-weight:bold; padding:4px 9px; border-radius:6px; border:1px solid rgba(255,215,0,0.4); box-shadow:0 2px 8px rgba(0,0,0,0.6); pointer-events:none;">
                     ★ 代表カバー画像
                   </div>
+
+                  <!-- 全画面ズーム拡大ボタン (右上) -->
+                  <button type="button" onclick="openImageLightbox()" title="高精細・ズーム拡大で質感を確認" style="position:absolute; top:8px; right:8px; background:rgba(0,210,255,0.22); backdrop-filter:blur(6px); color:#fff; font-size:11px; font-weight:bold; padding:4px 10px; border-radius:6px; border:1px solid rgba(0,210,255,0.75); box-shadow:0 2px 8px rgba(0,0,0,0.7); cursor:pointer; display:flex; align-items:center; gap:4px;">
+                    <span>🔎</span> 全画面拡大
+                  </button>
 
                   <!-- 比率バッジ (右下) -->
                   <div id="img-preview-ratio-badge" style="position:absolute; bottom:8px; right:8px; background:rgba(0,0,0,0.85); backdrop-filter:blur(6px); color:#00d2ff; font-size:10px; font-weight:bold; padding:3px 8px; border-radius:5px; border:1px solid rgba(0,210,255,0.4); pointer-events:none;">
@@ -1905,13 +1910,19 @@
                     <div id="img-preview-subdesc" style="font-size:10px; color:#aaa;">プレビューを確認してワンクリックで決定できます</div>
                   </div>
                   <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" id="btn-inspect-replace" onclick="triggerReplaceImage('inspect')" class="btn" style="background:rgba(255,159,28,0.18); border:1.5px solid #ff9f1c; color:#ffb84d; font-size:11px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;" title="いま拡大中の画像を別ファイルに差し替えます">
+                    <button type="button" id="btn-inspect-zoom" onclick="openImageLightbox()" class="btn" style="background:rgba(112,214,255,0.16); border:1.5px solid #70d6ff; color:#70d6ff; font-size:11px; font-weight:bold; padding:6px 11px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;" title="全画面＆最大5倍ズームで質感・細部をチェック">
+                      <span>🔎</span> 拡大チェック
+                    </button>
+                    <button type="button" id="btn-inspect-reject" onclick="toggleRejectInspectedImage()" class="btn" style="background:rgba(231,76,60,0.14); border:1.5px solid rgba(231,76,60,0.65); color:#ff8585; font-size:11px; font-weight:bold; padding:6px 11px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;" title="質感NGなど使えない画像に不採用チェックを入れます">
+                      <span>🚫</span> 使えないチェック
+                    </button>
+                    <button type="button" id="btn-inspect-replace" onclick="triggerReplaceImage('inspect')" class="btn" style="background:rgba(255,159,28,0.18); border:1.5px solid #ff9f1c; color:#ffb84d; font-size:11px; font-weight:bold; padding:6px 11px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;" title="いま拡大中の画像を別ファイルに差し替えます">
                       <span>🔄</span> 別画像に差し替え
                     </button>
-                    <button type="button" id="btn-inspect-promote" onclick="promoteInspectedImage()" class="btn" style="background:rgba(255,215,0,0.15); border:1.5px solid gold; color:gold; font-size:11px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;">
+                    <button type="button" id="btn-inspect-promote" onclick="promoteInspectedImage()" class="btn" style="background:rgba(255,215,0,0.15); border:1.5px solid gold; color:gold; font-size:11px; font-weight:bold; padding:6px 11px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;">
                       <span>★</span> 代表カバーに設定
                     </button>
-                    <button type="button" id="btn-inspect-toggle" onclick="toggleInspectedImage()" class="btn" style="background:rgba(0,210,255,0.2); border:1.5px solid var(--accent); color:#fff; font-size:11px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;">
+                    <button type="button" id="btn-inspect-toggle" onclick="toggleInspectedImage()" class="btn" style="background:rgba(0,210,255,0.2); border:1.5px solid var(--accent); color:#fff; font-size:11px; font-weight:bold; padding:6px 11px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px;">
                       <span>✓</span> お品書きに追加
                     </button>
                   </div>
@@ -2007,6 +2018,9 @@
                 <button type="button" class="btn" id="btn-pool-all" onclick="switchImagePoolTab('all')" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.2); color:#aaa; font-size:12px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer;">
                   📁 すべて (<span id="pool-count-all">0</span>)
                 </button>
+                <button type="button" class="btn" id="btn-pool-rejected" onclick="switchImagePoolTab('rejected')" style="background:rgba(231,76,60,0.1); border:1px solid rgba(231,76,60,0.4); color:#ff8585; font-size:12px; font-weight:bold; padding:6px 12px; border-radius:6px; cursor:pointer;">
+                  🚫 使えない (<span id="pool-count-rejected">0</span>)
+                </button>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <input type="file" id="img-manager-file-input" accept="image/*,video/*" multiple style="display:none;" onchange="handleDirectFileSelect(event)">
@@ -2022,9 +2036,17 @@
                 </button>
               </div>
             </div>
-            <div style="font-size:11px; color:rgba(255,255,255,0.65); margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-              <span>💡 <b>ドラッグ＆ドロップ</b>・<b>Ctrl+V 貼付</b>・<b>ローカルフォルダ直接読込</b>すべて対応！選んだ画像は「お品書きに反映・確定」でクラウドへ即保存＆即時反映されます。</span>
-              <span style="opacity:0.75;">タップで拡大 / ダブルクリックで追加・除外</span>
+            <div style="font-size:11px; color:rgba(255,255,255,0.7); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <span>💡 カードの<b>「🔎 拡大」</b>で高倍率ズーム質感チェック！使えない写真には<b>「🚫 使えない」</b>にチェックを入れて仕分けできます（自動保存）。</span>
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; color:#ff9f9f; font-weight:bold; background:rgba(231,76,60,0.1); border:1px solid rgba(231,76,60,0.3); padding:3px 9px; border-radius:6px;">
+                  <input type="checkbox" id="img-pool-hide-rejected" onchange="onToggleHideRejected(this.checked)" style="accent-color:#e74c3c; cursor:pointer;">
+                  <span>🚫 使えない画像を一覧から隠す</span>
+                </label>
+                <button type="button" id="btn-copy-rejected-list" onclick="copyRejectedImageList()" style="display:none; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.22); color:#ddd; font-size:11px; padding:3px 9px; border-radius:6px; cursor:pointer; font-weight:bold;">
+                  📋 不採用リストをコピー
+                </button>
+              </div>
             </div>
 
             <!-- Pool Images Grid -->
@@ -2049,6 +2071,65 @@
           </div>
         </div>
 
+      </div>
+    </div>
+
+    <!-- =========================================================
+         🔎 全画面ズーム拡大・質感チェック ライトボックスモーダル
+         ========================================================= -->
+    <div id="img-lightbox-modal" style="display:none; position:fixed; inset:0; background:rgba(6,8,14,0.96); z-index:2600; flex-direction:column; user-select:none;">
+      <!-- Top Bar -->
+      <div style="padding:10px 18px; background:rgba(16,19,29,0.95); border-bottom:1px solid rgba(255,255,255,0.12); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0;">
+          <span id="lb-counter" style="background:rgba(0,210,255,0.18); border:1px solid rgba(0,210,255,0.5); color:#70d6ff; font-size:12px; font-weight:bold; padding:3px 9px; border-radius:12px; white-space:nowrap;">1 / 1</span>
+          <span id="lb-status-pill" style="font-size:11px; font-weight:bold; padding:3px 9px; border-radius:6px; white-space:nowrap;">未採用</span>
+          <span id="lb-filename" style="font-size:12px; color:#ddd; font-family:monospace; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:360px;">-</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:11px; color:#aaa; margin-right:2px;">🔎 倍率:</span>
+          <button type="button" onclick="setLightboxZoom(1)" class="lb-zoom-btn" data-zoom="1" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:11px; padding:4px 8px; border-radius:5px; cursor:pointer; font-weight:bold;">100%</button>
+          <button type="button" onclick="setLightboxZoom(1.5)" class="lb-zoom-btn" data-zoom="1.5" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:11px; padding:4px 8px; border-radius:5px; cursor:pointer; font-weight:bold;">150%</button>
+          <button type="button" onclick="setLightboxZoom(2)" class="lb-zoom-btn" data-zoom="2" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:11px; padding:4px 8px; border-radius:5px; cursor:pointer; font-weight:bold;">200%</button>
+          <button type="button" onclick="setLightboxZoom(3)" class="lb-zoom-btn" data-zoom="3" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:11px; padding:4px 8px; border-radius:5px; cursor:pointer; font-weight:bold;">300%</button>
+          <button type="button" onclick="setLightboxZoom(4)" class="lb-zoom-btn" data-zoom="4" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:11px; padding:4px 8px; border-radius:5px; cursor:pointer; font-weight:bold;">400%</button>
+          <span id="lb-zoom-readout" style="font-size:11px; color:var(--accent); font-weight:bold; min-width:44px; text-align:right;">100%</span>
+          <button type="button" onclick="closeImageLightbox()" style="margin-left:10px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.25); color:#fff; font-size:14px; font-weight:bold; padding:4px 12px; border-radius:6px; cursor:pointer;">✕ 閉じる</button>
+        </div>
+      </div>
+
+      <!-- Main Image Viewport (Wheel Zoom & Drag Pan) -->
+      <div id="img-lightbox-viewport" style="flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:zoom-in; background:radial-gradient(circle at center, #141824 0%, #07090f 100%);">
+        <img id="img-lightbox-img" src="" draggable="false" style="max-width:92vw; max-height:76vh; object-fit:contain; border-radius:6px; box-shadow:0 12px 48px rgba(0,0,0,0.85); transform-origin:center center; transition:transform 0.08s ease-out; will-change:transform;">
+
+        <!-- Rejected Big Stamp Overlay -->
+        <div id="lb-rejected-banner" style="display:none; position:absolute; top:18px; left:50%; transform:translateX(-50%); background:rgba(220,38,38,0.92); color:#fff; font-size:14px; font-weight:bold; padding:6px 18px; border-radius:20px; border:2px solid #fca5a5; box-shadow:0 4px 18px rgba(0,0,0,0.7); pointer-events:none; letter-spacing:0.5px;">
+          🚫 使えない（不採用）チェック済み
+        </div>
+
+        <!-- Prev / Next Arrows -->
+        <button type="button" id="lb-prev-btn" onclick="stepLightboxImage(-1)" title="前の画像 (←)" style="position:absolute; left:14px; top:50%; transform:translateY(-50%); width:48px; height:64px; border-radius:12px; background:rgba(0,0,0,0.65); border:1px solid rgba(255,255,255,0.28); color:#fff; font-size:24px; cursor:pointer; display:flex; align-items:center; justify-content:center; z-index:5;">◀</button>
+        <button type="button" id="lb-next-btn" onclick="stepLightboxImage(1)" title="次の画像 (→)" style="position:absolute; right:14px; top:50%; transform:translateY(-50%); width:48px; height:64px; border-radius:12px; background:rgba(0,0,0,0.65); border:1px solid rgba(255,255,255,0.28); color:#fff; font-size:24px; cursor:pointer; display:flex; align-items:center; justify-content:center; z-index:5;">▶</button>
+      </div>
+
+      <!-- Bottom Triage Action Bar -->
+      <div style="padding:12px 18px; background:rgba(16,19,29,0.96); border-top:1px solid rgba(255,255,255,0.12); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div style="font-size:11px; color:#99a3b8;">
+          💡 <b>ホイール</b>: ズーム / <b>ドラッグ</b>: 拡大移動 / <b>ダブルクリック</b>: 250%切替 / <b>← →</b>: 前後 / <b>X</b>: 不採用 / <b>Space</b>: 採用 / <b>Esc</b>: 閉じる
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="lb-btn-reject" onclick="toggleRejectFromLightbox(false)" style="background:rgba(231,76,60,0.2); border:1.5px solid #e74c3c; color:#ff8585; font-size:12px; font-weight:bold; padding:7px 14px; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:5px;">
+            <span>🚫</span> 使えない (不採用)
+          </button>
+          <button type="button" id="lb-btn-reject-next" onclick="toggleRejectFromLightbox(true)" style="background:rgba(231,76,60,0.38); border:1.5px solid #ff6b6b; color:#fff; font-size:12px; font-weight:bold; padding:7px 14px; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:5px;" title="不採用チェックを入れてすぐ次の画像へ進みます">
+            <span>🚫</span> 不採用にして次へ ▶
+          </button>
+          <button type="button" id="lb-btn-toggle-adopt" onclick="toggleAdoptFromLightbox()" style="background:rgba(0,210,255,0.22); border:1.5px solid var(--accent); color:#fff; font-size:12px; font-weight:bold; padding:7px 14px; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:5px;">
+            <span>✓</span> お品書きに採用
+          </button>
+          <button type="button" id="lb-btn-promote" onclick="promoteFromLightbox()" style="background:rgba(255,215,0,0.18); border:1.5px solid gold; color:gold; font-size:12px; font-weight:bold; padding:7px 14px; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:5px;">
+            <span>★</span> 代表カバーに設定
+          </button>
+        </div>
       </div>
     </div>
 
@@ -3736,6 +3817,13 @@
           cItem.uploadedImages = Array.from(new Set(
             cItem.uploadedImages.filter(u => typeof u === 'string' && u && !u.startsWith('data:image/'))
           )).slice(-30);
+        }
+
+        // 不採用（使えない）チェック済み画像リストを保持
+        if (Array.isArray(cItem.rejectedImages)) {
+          cItem.rejectedImages = Array.from(new Set(
+            cItem.rejectedImages.filter(u => typeof u === 'string' && u && !u.startsWith('data:image/'))
+          ));
         }
 
         // MASTER_PRODUCTS（data.js）から正規の作品アセットを特定
@@ -18476,7 +18564,43 @@
     let currentImageRatio = "1:1"; // "1:1" | "original" | "3:4" | "4:3"
     let currentInspectImage = ""; // 現在拡大プレビュー中の画像参照 (パス / cloudimg:// / data:)
     let pendingReplaceMode = null; // 'main' | 'inspect' | number (tray index)
+    let currentRejectedImages = new Set(); // 使えない（不採用）チェック済み画像セット
+    let hideRejectedInPool = false; // 一覧から不採用画像を隠すフラグ
+    let currentVisiblePoolList = []; // 現在表示中の候補プール配列（idx参照の一致を保証）
     const sessionLocalUploadsByWork = {}; // { [pId]: string[] } フォルダ読込や未確定UPを同一セッション内で保持
+
+    function isImageRejected(src) {
+      return Boolean(src && currentRejectedImages.has(src));
+    }
+
+    // 不採用チェックの変更を即座にFirestoreへ自動保存（モーダルを閉じても消えない）
+    let _rejectSaveTimer = null;
+    function scheduleSaveRejectedImages() {
+      const pId = currentSelectorPosId;
+      if (!pId) return;
+      const listToSave = Array.from(currentRejectedImages).filter(u => typeof u === 'string' && u && !u.startsWith('data:image/'));
+      if (window.worksMasterData) {
+        if (!window.worksMasterData[pId]) window.worksMasterData[pId] = {};
+        window.worksMasterData[pId].rejectedImages = listToSave;
+      }
+      if (_rejectSaveTimer) clearTimeout(_rejectSaveTimer);
+      _rejectSaveTimer = setTimeout(async () => {
+        try {
+          const targetDb = db || window.db;
+          const targetAuth = auth || window.auth;
+          if (!targetDb || !targetAuth || !targetAuth.currentUser) return;
+          const wmData = cleanseMasterData(window.worksMasterData);
+          if (!wmData[pId]) wmData[pId] = {};
+          wmData[pId].rejectedImages = listToSave;
+          wmData[pId].updatedAt = Date.now();
+          const safeWm = cleanseMasterData(wmData);
+          await setDoc(doc(targetDb, 'settings', 'works_master'), safeWm);
+          window.worksMasterData = safeWm;
+        } catch (err) {
+          console.warn('不採用チェック自動保存エラー:', err);
+        }
+      }, 450);
+    }
 
     function resolveDisplayImg(src) {
       if (!src) return window.NO_IMAGE_PLACEHOLDER || '';
@@ -18599,11 +18723,19 @@
       const btnPromote = document.getElementById("btn-inspect-promote");
       const btnToggle = document.getElementById("btn-inspect-toggle");
       const btnReplace = document.getElementById("btn-inspect-replace");
+      const btnReject = document.getElementById("btn-inspect-reject");
       const draftIdx = currentDraftImages.indexOf(rawSrc);
+      const rejected = isImageRejected(rawSrc);
 
       if (statusBadge) {
         if (!rawSrc) {
           statusBadge.style.display = "none";
+        } else if (rejected) {
+          statusBadge.style.display = "block";
+          statusBadge.innerHTML = "🚫 使えない（不採用）";
+          statusBadge.style.color = "#fff";
+          statusBadge.style.borderColor = "#ff6b6b";
+          statusBadge.style.background = "rgba(220,38,38,0.88)";
         } else if (draftIdx === 0) {
           statusBadge.style.display = "block";
           statusBadge.innerHTML = "★ 代表カバー画像";
@@ -18622,6 +18754,25 @@
           statusBadge.style.color = "#aaa";
           statusBadge.style.borderColor = "rgba(255,255,255,0.2)";
           statusBadge.style.background = "rgba(0,0,0,0.75)";
+        }
+      }
+
+      if (btnReject) {
+        if (!rawSrc) {
+          btnReject.style.display = "none";
+        } else {
+          btnReject.style.display = "flex";
+          if (rejected) {
+            btnReject.innerHTML = "<span>🚫</span> 不採用チェック済 (解除)";
+            btnReject.style.background = "rgba(220,38,38,0.85)";
+            btnReject.style.borderColor = "#fca5a5";
+            btnReject.style.color = "#fff";
+          } else {
+            btnReject.innerHTML = "<span>🚫</span> 使えないチェック";
+            btnReject.style.background = "rgba(231,76,60,0.14)";
+            btnReject.style.borderColor = "rgba(231,76,60,0.65)";
+            btnReject.style.color = "#ff8585";
+          }
         }
       }
 
@@ -18688,16 +18839,342 @@
     };
 
     window.inspectPoolByIndex = function(idx) {
-      const list = currentCandidateImages[currentPoolTab] || [];
-      const src = list[idx];
+      const src = currentVisiblePoolList[idx];
       if (src) window.inspectImage(src);
     };
 
     window.togglePoolByIndex = function(idx, e) {
       if (e) e.stopPropagation();
-      const list = currentCandidateImages[currentPoolTab] || [];
-      const src = list[idx];
+      const src = currentVisiblePoolList[idx];
       if (src) window.togglePoolImage(src);
+    };
+
+    window.zoomPoolByIndex = function(idx, e) {
+      if (e) e.stopPropagation();
+      const src = currentVisiblePoolList[idx];
+      if (src) {
+        currentInspectImage = src;
+        window.openImageLightbox(src);
+      }
+    };
+
+    window.toggleRejectImage = function(src) {
+      if (!src) return;
+      if (currentRejectedImages.has(src)) {
+        currentRejectedImages.delete(src);
+      } else {
+        currentRejectedImages.add(src);
+        // 不採用にチェックされたらお品書きトレイからも自動除外
+        const dIdx = currentDraftImages.indexOf(src);
+        if (dIdx !== -1) currentDraftImages.splice(dIdx, 1);
+      }
+      scheduleSaveRejectedImages();
+      updatePoolCountBadges();
+      renderDraftTray();
+      renderImagePool();
+      window.updateInspectImageUI();
+      if (lightboxOpen) updateLightboxUI();
+    };
+
+    window.toggleRejectInspectedImage = function() {
+      const src = currentInspectImage || currentDraftImages[0] || '';
+      if (!src) return;
+      window.toggleRejectImage(src);
+    };
+
+    window.toggleRejectPoolByIndex = function(idx, e) {
+      if (e) e.stopPropagation();
+      const src = currentVisiblePoolList[idx];
+      if (src) window.toggleRejectImage(src);
+    };
+
+    window.onToggleHideRejected = function(checked) {
+      hideRejectedInPool = Boolean(checked);
+      renderImagePool();
+    };
+
+    window.copyRejectedImageList = function() {
+      const items = Array.from(currentRejectedImages);
+      if (items.length === 0) return alert('不採用チェック済みの画像はありません。');
+      const text = items.map(u => getDisplayFileName(u) + (u.startsWith('images/') ? ` (${u})` : '')).join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          const statusEl = document.getElementById('img-manager-status');
+          if (statusEl) statusEl.textContent = `📋 不採用画像 ${items.length}件のファイル名一覧をコピーしました`;
+        }).catch(() => prompt('不採用画像リスト:', text));
+      } else {
+        prompt('不採用画像リスト:', text);
+      }
+    };
+
+    // ====================================================================
+    // 🔎 全画面ズーム拡大・質感チェック ライトボックス コントローラー
+    // ====================================================================
+    let lightboxOpen = false;
+    let lightboxList = [];
+    let lightboxIdx = 0;
+    let lightboxZoom = 1;
+    let lightboxPanX = 0;
+    let lightboxPanY = 0;
+    let lightboxDragging = false;
+    let lightboxDragStartX = 0;
+    let lightboxDragStartY = 0;
+    let lightboxBound = false;
+
+    function applyLightboxTransform() {
+      const img = document.getElementById('img-lightbox-img');
+      const vp = document.getElementById('img-lightbox-viewport');
+      const readout = document.getElementById('lb-zoom-readout');
+      if (img) {
+        img.style.transform = `translate(${lightboxPanX}px, ${lightboxPanY}px) scale(${lightboxZoom})`;
+      }
+      if (vp) {
+        vp.style.cursor = lightboxZoom > 1 ? (lightboxDragging ? 'grabbing' : 'grab') : 'zoom-in';
+      }
+      if (readout) {
+        readout.textContent = `${Math.round(lightboxZoom * 100)}%`;
+      }
+      document.querySelectorAll('.lb-zoom-btn').forEach(btn => {
+        const z = parseFloat(btn.dataset.zoom || '1');
+        const active = Math.abs(z - lightboxZoom) < 0.08;
+        btn.style.background = active ? 'rgba(0,210,255,0.28)' : 'rgba(255,255,255,0.08)';
+        btn.style.borderColor = active ? 'var(--accent)' : 'rgba(255,255,255,0.2)';
+        btn.style.color = active ? '#70d6ff' : '#fff';
+      });
+    }
+
+    window.setLightboxZoom = function(z) {
+      lightboxZoom = Math.max(1, Math.min(5, Number(z) || 1));
+      if (lightboxZoom <= 1.01) {
+        lightboxZoom = 1;
+        lightboxPanX = 0;
+        lightboxPanY = 0;
+      }
+      applyLightboxTransform();
+    };
+
+    function updateLightboxUI() {
+      const src = lightboxList[lightboxIdx] || currentInspectImage || '';
+      if (!src) return;
+      currentInspectImage = src;
+
+      const imgEl = document.getElementById('img-lightbox-img');
+      if (imgEl) imgEl.src = resolveDisplayImg(src);
+
+      const counterEl = document.getElementById('lb-counter');
+      if (counterEl) counterEl.textContent = `${lightboxIdx + 1} / ${Math.max(1, lightboxList.length)}`;
+
+      const fnEl = document.getElementById('lb-filename');
+      const fname = getDisplayFileName(src);
+      if (fnEl) { fnEl.textContent = fname; fnEl.title = src; }
+
+      const draftIdx = currentDraftImages.indexOf(src);
+      const rejected = isImageRejected(src);
+
+      const pillEl = document.getElementById('lb-status-pill');
+      if (pillEl) {
+        if (rejected) {
+          pillEl.textContent = '🚫 使えない（不採用）';
+          pillEl.style.background = 'rgba(220,38,38,0.85)';
+          pillEl.style.color = '#fff';
+        } else if (draftIdx === 0) {
+          pillEl.textContent = '★ 代表カバー';
+          pillEl.style.background = 'rgba(255,215,0,0.25)';
+          pillEl.style.color = 'gold';
+        } else if (draftIdx > 0) {
+          pillEl.textContent = `✓ お品書き採用中 (サブ ${draftIdx})`;
+          pillEl.style.background = 'rgba(46,204,113,0.25)';
+          pillEl.style.color = '#2ecc71';
+        } else {
+          pillEl.textContent = '候補 (未採用)';
+          pillEl.style.background = 'rgba(255,255,255,0.1)';
+          pillEl.style.color = '#bbb';
+        }
+      }
+
+      const rejBanner = document.getElementById('lb-rejected-banner');
+      if (rejBanner) rejBanner.style.display = rejected ? 'block' : 'none';
+
+      const btnRej = document.getElementById('lb-btn-reject');
+      if (btnRej) {
+        if (rejected) {
+          btnRej.innerHTML = '<span>↩️</span> 不採用を解除 (X)';
+          btnRej.style.background = 'rgba(220,38,38,0.88)';
+          btnRej.style.color = '#fff';
+        } else {
+          btnRej.innerHTML = '<span>🚫</span> 使えない・不採用 (X)';
+          btnRej.style.background = 'rgba(231,76,60,0.2)';
+          btnRej.style.color = '#ff8585';
+        }
+      }
+
+      const btnAdopt = document.getElementById('lb-btn-toggle-adopt');
+      if (btnAdopt) {
+        if (draftIdx !== -1) {
+          btnAdopt.innerHTML = '<span>✕</span> 採用から外す (Space)';
+          btnAdopt.style.background = 'rgba(231,76,60,0.22)';
+          btnAdopt.style.borderColor = '#e74c3c';
+        } else {
+          btnAdopt.innerHTML = '<span>✓</span> お品書きに採用 (Space)';
+          btnAdopt.style.background = 'rgba(0,210,255,0.22)';
+          btnAdopt.style.borderColor = 'var(--accent)';
+        }
+      }
+
+      const btnPromote = document.getElementById('lb-btn-promote');
+      if (btnPromote) btnPromote.style.display = (draftIdx === 0) ? 'none' : 'flex';
+
+      const prevBtn = document.getElementById('lb-prev-btn');
+      const nextBtn = document.getElementById('lb-next-btn');
+      if (prevBtn) prevBtn.style.opacity = lightboxList.length > 1 ? '1' : '0.25';
+      if (nextBtn) nextBtn.style.opacity = lightboxList.length > 1 ? '1' : '0.25';
+
+      applyLightboxTransform();
+      window.updateInspectImageUI();
+      renderDraftTray();
+      renderImagePool();
+    }
+
+    function bindLightboxEventsOnce() {
+      if (lightboxBound) return;
+      lightboxBound = true;
+      const vp = document.getElementById('img-lightbox-viewport');
+      if (vp) {
+        vp.addEventListener('wheel', (e) => {
+          if (!lightboxOpen) return;
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 0.35 : -0.35;
+          window.setLightboxZoom(lightboxZoom + delta);
+        }, { passive: false });
+
+        vp.addEventListener('dblclick', (e) => {
+          if (!lightboxOpen || e.target.closest('button')) return;
+          if (lightboxZoom > 1.2) window.setLightboxZoom(1);
+          else window.setLightboxZoom(2.5);
+        });
+
+        vp.addEventListener('mousedown', (e) => {
+          if (!lightboxOpen || e.target.closest('button')) return;
+          if (lightboxZoom <= 1) return;
+          lightboxDragging = true;
+          lightboxDragStartX = e.clientX - lightboxPanX;
+          lightboxDragStartY = e.clientY - lightboxPanY;
+          applyLightboxTransform();
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!lightboxOpen || !lightboxDragging) return;
+          lightboxPanX = e.clientX - lightboxDragStartX;
+          lightboxPanY = e.clientY - lightboxDragStartY;
+          applyLightboxTransform();
+        });
+
+        window.addEventListener('mouseup', () => {
+          if (!lightboxDragging) return;
+          lightboxDragging = false;
+          applyLightboxTransform();
+        });
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (!lightboxOpen) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          window.closeImageLightbox();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          window.stepLightboxImage(1);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          window.stepLightboxImage(-1);
+        } else if (e.key === 'x' || e.key === 'X' || e.key === 'n' || e.key === 'N') {
+          e.preventDefault();
+          window.toggleRejectFromLightbox(false);
+        } else if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          window.toggleAdoptFromLightbox();
+        } else if (e.key === 's' || e.key === 'S') {
+          e.preventDefault();
+          window.promoteFromLightbox();
+        }
+      });
+    }
+
+    window.openImageLightbox = function(targetSrc = null) {
+      const src = targetSrc || currentInspectImage || currentDraftImages[0] || currentVisiblePoolList[0] || '';
+      if (!src) return;
+      bindLightboxEventsOnce();
+
+      // ナビゲーション対象リストを構築（現在表示中プール優先、含まれていなければ全体候補）
+      if (currentVisiblePoolList.includes(src)) {
+        lightboxList = [...currentVisiblePoolList];
+      } else if (currentCandidateImages.all.includes(src)) {
+        lightboxList = [...currentCandidateImages.all];
+      } else {
+        lightboxList = Array.from(new Set([src, ...currentDraftImages, ...currentCandidateImages.all]));
+      }
+      lightboxIdx = Math.max(0, lightboxList.indexOf(src));
+      lightboxZoom = 1;
+      lightboxPanX = 0;
+      lightboxPanY = 0;
+      lightboxOpen = true;
+
+      const modal = document.getElementById('img-lightbox-modal');
+      if (modal) modal.style.display = 'flex';
+      updateLightboxUI();
+    };
+
+    window.closeImageLightbox = function() {
+      lightboxOpen = false;
+      lightboxDragging = false;
+      const modal = document.getElementById('img-lightbox-modal');
+      if (modal) modal.style.display = 'none';
+    };
+
+    window.stepLightboxImage = function(delta) {
+      if (lightboxList.length <= 1) return;
+      lightboxIdx = (lightboxIdx + delta + lightboxList.length) % lightboxList.length;
+      lightboxZoom = 1;
+      lightboxPanX = 0;
+      lightboxPanY = 0;
+      updateLightboxUI();
+    };
+
+    window.toggleRejectFromLightbox = function(advanceNext = false) {
+      const src = lightboxList[lightboxIdx];
+      if (!src) return;
+      if (advanceNext) {
+        if (!currentRejectedImages.has(src)) {
+          window.toggleRejectImage(src);
+        }
+        if (lightboxList.length > 1) window.stepLightboxImage(1);
+      } else {
+        window.toggleRejectImage(src);
+      }
+    };
+
+    window.toggleAdoptFromLightbox = function() {
+      const src = lightboxList[lightboxIdx];
+      if (!src) return;
+      // 採用する場合は不採用チェックを自動解除
+      if (currentRejectedImages.has(src)) {
+        currentRejectedImages.delete(src);
+        scheduleSaveRejectedImages();
+      }
+      window.togglePoolImage(src);
+      updateLightboxUI();
+    };
+
+    window.promoteFromLightbox = function() {
+      const src = lightboxList[lightboxIdx];
+      if (!src) return;
+      if (currentRejectedImages.has(src)) {
+        currentRejectedImages.delete(src);
+        scheduleSaveRejectedImages();
+      }
+      currentInspectImage = src;
+      window.promoteInspectedImage();
+      updateLightboxUI();
     };
 
     // 比率（アスペクト比）の切り替え
@@ -18970,6 +19447,9 @@
       }
 
       currentDraftImages = [...currentList];
+      currentRejectedImages = new Set(Array.isArray(wData.rejectedImages) ? wData.rejectedImages.filter(Boolean) : []);
+      const hideChk = document.getElementById('img-pool-hide-rejected');
+      if (hideChk) hideChk.checked = hideRejectedInPool;
 
       // ロード: 既存の画像位置・フィット・比率設定をUIに復元
       let loadedPos = '50% 50%';
@@ -19058,6 +19538,7 @@
     };
 
     window.closeWorkImageSelectorModal = function() {
+      if (typeof window.closeImageLightbox === 'function') window.closeImageLightbox();
       const modalEl = document.getElementById('work-image-selector-modal');
       if (modalEl) modalEl.style.display = 'none';
       currentSelectorPosId = null;
@@ -19260,10 +19741,15 @@
       const cUploaded = document.getElementById('pool-count-uploaded');
       const cRaw = document.getElementById('pool-count-raw');
       const cAll = document.getElementById('pool-count-all');
+      const cRej = document.getElementById('pool-count-rejected');
+      const copyRejBtn = document.getElementById('btn-copy-rejected-list');
+      const rejectedInPool = currentCandidateImages.all.filter(u => isImageRejected(u));
       if (cStudio) cStudio.textContent = currentCandidateImages.studio.length;
       if (cUploaded) cUploaded.textContent = currentCandidateImages.uploaded.length;
       if (cRaw) cRaw.textContent = currentCandidateImages.raw.length;
       if (cAll) cAll.textContent = currentCandidateImages.all.length;
+      if (cRej) cRej.textContent = rejectedInPool.length;
+      if (copyRejBtn) copyRejBtn.style.display = rejectedInPool.length > 0 ? 'inline-block' : 'none';
     }
 
     // 候補画像の分類
@@ -19387,24 +19873,39 @@
       }).join('');
     }
 
-    // 下段ライブラリのレンダリング (タップで拡大プレビュー、バッジやダブルクリックで追加/除外)
+    // 下段ライブラリのレンダリング (タップで拡大プレビュー、🔎で全画面ズーム、🚫チェックで不採用仕分け)
     function renderImagePool() {
       const grid = document.getElementById('image-pool-grid');
       if (!grid) return;
 
-      const list = currentCandidateImages[currentPoolTab] || [];
+      let list = [];
+      if (currentPoolTab === 'rejected') {
+        list = currentCandidateImages.all.filter(u => isImageRejected(u));
+      } else {
+        const base = currentCandidateImages[currentPoolTab] || [];
+        if (hideRejectedInPool) {
+          list = base.filter(u => !isImageRejected(u));
+        } else {
+          // 有効な画像を先に、不採用チェック済み画像を後ろに並べて見やすく整理
+          const okItems = base.filter(u => !isImageRejected(u));
+          const ngItems = base.filter(u => isImageRejected(u));
+          list = [...okItems, ...ngItems];
+        }
+      }
+      currentVisiblePoolList = list;
 
       if (list.length === 0) {
         const tabLabels = {
           studio: 'Studio 背景処理済',
           uploaded: '手動アップロード / ローカルフォルダ読込済',
           raw: 'RAW元画像',
-          all: '候補'
+          all: '候補',
+          rejected: '使えない（不採用）チェック済み'
         };
         const tabName = tabLabels[currentPoolTab] || '候補';
         grid.innerHTML = `<div style="grid-column:1 / -1; color:#888; font-size:13px; text-align:center; padding:36px 10px;">
-          ${tabName}画像がまだありません。<br>
-          <span style="font-size:11px; opacity:0.75;">右上の「📸 写真を追加」や「📂 ローカルフォルダから直接読込」、またはドラッグ＆ドロップ／Ctrl+V で即座に追加できます</span>
+          ${tabName}画像がありません。<br>
+          <span style="font-size:11px; opacity:0.75;">${currentPoolTab === 'rejected' ? '各カードの「🚫 使えない」にチェックを入れるとここに整理されます' : '右上の「📸 写真を追加」や「📂 ローカルフォルダから直接読込」、またはドラッグ＆ドロップ／Ctrl+V で即座に追加できます'}</span>
         </div>`;
         return;
       }
@@ -19412,30 +19913,35 @@
       grid.innerHTML = list.map((src, idx) => {
         const isSelected = currentDraftImages.includes(src);
         const isInspected = currentInspectImage === src;
+        const isRejected = isImageRejected(src);
         const displayUrl = resolveDisplayImg(src);
         const filename = getDisplayFileName(src);
         const isRaw = src.toLowerCase().includes('/raw/') || src.toLowerCase().includes('_raw');
         const isCloud = src.startsWith('cloudimg://');
         const isPending = src.startsWith('data:');
-        const tagText = isCloud ? '☁️ UP済' : (isPending ? '✨ 未保存' : (isRaw ? 'RAW' : 'Studio'));
-        const tagColor = isCloud ? '#2ecc71' : (isPending ? '#ffd166' : (isRaw ? '#ff9f1c' : '#70d6ff'));
+        const tagText = isRejected ? '🚫 不採用' : (isCloud ? '☁️ UP済' : (isPending ? '✨ 未保存' : (isRaw ? 'RAW' : 'Studio')));
+        const tagColor = isRejected ? '#fff' : (isCloud ? '#2ecc71' : (isPending ? '#ffd166' : (isRaw ? '#ff9f1c' : '#70d6ff')));
 
         const safeTitle = filename.replace(/"/g, '&quot;');
+        const borderCol = isRejected
+          ? 'rgba(231,76,60,0.85)'
+          : (isInspected ? '#00d2ff' : (isSelected ? 'rgba(0,210,255,0.65)' : 'rgba(255,255,255,0.14)'));
+        const shadowVal = isInspected
+          ? '0 0 14px rgba(0,210,255,0.75)'
+          : (isRejected ? '0 0 8px rgba(231,76,60,0.28)' : (isSelected ? '0 0 8px rgba(0,210,255,0.25)' : '0 2px 6px rgba(0,0,0,0.35)'));
+
         return `
-          <div onclick="inspectPoolByIndex(${idx})" ondblclick="togglePoolByIndex(${idx})" style="cursor:pointer; display:flex; flex-direction:column; border-radius:10px; overflow:hidden; border:2px solid ${isInspected ? '#00d2ff' : (isSelected ? 'rgba(0,210,255,0.65)' : 'rgba(255,255,255,0.14)')}; box-shadow:${isInspected ? '0 0 14px rgba(0,210,255,0.75)' : (isSelected ? '0 0 8px rgba(0,210,255,0.25)' : '0 2px 6px rgba(0,0,0,0.35)')}; background:#0e111a; transition:border-color 0.15s, box-shadow 0.15s;" title="クリックで拡大プレビュー、ダブルクリックで追加/除外">
+          <div onclick="inspectPoolByIndex(${idx})" ondblclick="zoomPoolByIndex(${idx}, event)" style="cursor:pointer; display:flex; flex-direction:column; border-radius:10px; overflow:hidden; border:2px solid ${borderCol}; box-shadow:${shadowVal}; background:#0e111a; transition:border-color 0.15s, box-shadow 0.15s;" title="クリックでプレビュー / ダブルクリックまたは🔎で全画面ズーム拡大">
             <div style="position:relative; width:100%; height:145px; background:#0a0c10; overflow:hidden; flex-shrink:0;">
-              <img src="${displayUrl}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
+              <img src="${displayUrl}" style="width:100%; height:100%; object-fit:cover; display:block; opacity:${isRejected ? '0.38' : '1'}; filter:${isRejected ? 'grayscale(65%)' : 'none'}; transition:opacity 0.15s;" onerror="this.src=window.NO_IMAGE_PLACEHOLDER||this.src">
               
-              <!-- Left Top: Inspected / Type Tag -->
-              ${isInspected ? `
-                <div style="position:absolute; top:5px; left:5px; background:#00d2ff; color:#000; font-size:9px; font-weight:bold; border-radius:4px; padding:2px 5px; box-shadow:0 2px 6px rgba(0,0,0,0.7); z-index:2; line-height:1.2;">
-                  🔍 拡大
-                </div>
-              ` : `
-                <div style="position:absolute; top:5px; left:5px; background:rgba(0,0,0,0.78); color:${tagColor}; font-size:9px; padding:2px 5px; border-radius:4px; font-weight:bold; line-height:1.2;">
-                  ${tagText}
-                </div>
-              `}
+              <!-- Left Top: Tag + Fullscreen Zoom Button -->
+              <div style="position:absolute; top:5px; left:5px; display:flex; align-items:center; gap:4px; z-index:2;">
+                <button type="button" onclick="zoomPoolByIndex(${idx}, event)" title="全画面ズームで質感チェック" style="background:rgba(0,0,0,0.82); border:1px solid rgba(112,214,255,0.75); color:#70d6ff; font-size:10px; font-weight:bold; border-radius:5px; padding:2px 6px; cursor:pointer; line-height:1.2; box-shadow:0 2px 6px rgba(0,0,0,0.65);">
+                  🔎 拡大
+                </button>
+                ${isRejected ? `<span style="background:rgba(220,38,38,0.92); color:#fff; font-size:9px; font-weight:bold; border-radius:4px; padding:2px 5px; line-height:1.2;">🚫 NG</span>` : ''}
+              </div>
 
               <!-- Right Top: Add/Remove Badge -->
               <div onclick="togglePoolByIndex(${idx}, event)" style="position:absolute; top:5px; right:5px; z-index:2; cursor:pointer;" title="${isSelected ? 'お品書きから除外' : 'お品書きに追加'}">
@@ -19449,12 +19955,23 @@
                   </div>
                 `}
               </div>
+
+              <!-- Bottom Left subtle type tag -->
+              <div style="position:absolute; bottom:4px; left:5px; background:rgba(0,0,0,0.72); color:${tagColor}; font-size:8px; padding:1px 5px; border-radius:3px; font-weight:bold; pointer-events:none;">
+                ${tagText}
+              </div>
             </div>
 
-            <!-- Filename Bar (below image so it never covers the photo) -->
-            <div style="padding:5px 7px; background:#141824; border-top:1px solid rgba(255,255,255,0.06); font-size:10px; color:${isInspected ? '#00d2ff' : '#ccc'}; font-weight:${isInspected ? 'bold' : 'normal'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center;" title="${safeTitle}">
+            <!-- Filename Bar -->
+            <div style="padding:4px 6px; background:#141824; border-top:1px solid rgba(255,255,255,0.06); font-size:10px; color:${isRejected ? '#ff8585' : (isInspected ? '#00d2ff' : '#ccc')}; font-weight:${isInspected ? 'bold' : 'normal'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; text-decoration:${isRejected ? 'line-through' : 'none'};" title="${safeTitle}">
               ${filename}
             </div>
+
+            <!-- Reject Checkbox Bar -->
+            <label onclick="event.stopPropagation();" style="display:flex; align-items:center; justify-content:center; gap:5px; padding:4px 6px; background:${isRejected ? 'rgba(220,38,38,0.28)' : 'rgba(255,255,255,0.03)'}; border-top:1px solid ${isRejected ? 'rgba(231,76,60,0.5)' : 'rgba(255,255,255,0.06)'}; font-size:10px; font-weight:bold; color:${isRejected ? '#ffb3b3' : '#99a3b8'}; cursor:pointer; user-select:none;">
+              <input type="checkbox" ${isRejected ? 'checked' : ''} onchange="toggleRejectPoolByIndex(${idx}, event)" style="accent-color:#e74c3c; cursor:pointer; margin:0;">
+              <span>${isRejected ? '🚫 使えない (済)' : '使えない'}</span>
+            </label>
           </div>
         `;
       }).join('');
@@ -19462,17 +19979,29 @@
 
     window.switchImagePoolTab = function(tabName) {
       currentPoolTab = tabName;
-      ['studio', 'uploaded', 'raw', 'all'].forEach(t => {
+      ['studio', 'uploaded', 'raw', 'all', 'rejected'].forEach(t => {
         const btn = document.getElementById(`btn-pool-${t}`);
         if (btn) {
           if (t === tabName) {
-            btn.style.background = 'rgba(112,214,255,0.25)';
-            btn.style.borderColor = 'var(--accent)';
-            btn.style.color = 'var(--accent)';
+            if (t === 'rejected') {
+              btn.style.background = 'rgba(220,38,38,0.35)';
+              btn.style.borderColor = '#ff6b6b';
+              btn.style.color = '#fff';
+            } else {
+              btn.style.background = 'rgba(112,214,255,0.25)';
+              btn.style.borderColor = 'var(--accent)';
+              btn.style.color = 'var(--accent)';
+            }
           } else {
-            btn.style.background = 'rgba(255,255,255,0.05)';
-            btn.style.borderColor = 'rgba(255,255,255,0.2)';
-            btn.style.color = '#aaa';
+            if (t === 'rejected') {
+              btn.style.background = 'rgba(231,76,60,0.1)';
+              btn.style.borderColor = 'rgba(231,76,60,0.4)';
+              btn.style.color = '#ff8585';
+            } else {
+              btn.style.background = 'rgba(255,255,255,0.05)';
+              btn.style.borderColor = 'rgba(255,255,255,0.2)';
+              btn.style.color = '#aaa';
+            }
           }
         }
       });
@@ -19487,6 +20016,11 @@
       if (idx !== -1) {
         currentDraftImages.splice(idx, 1);
       } else {
+        if (currentRejectedImages.has(src)) {
+          currentRejectedImages.delete(src);
+          scheduleSaveRejectedImages();
+          updatePoolCountBadges();
+        }
         currentDraftImages.push(src);
       }
       renderDraftTray();
@@ -19686,6 +20220,9 @@
         if (nextUploadedPool.length > 0) {
           wmData[pId].uploadedImages = nextUploadedPool;
         }
+
+        // 不採用（使えない）チェック済み画像リストも確実に保存
+        wmData[pId].rejectedImages = Array.from(currentRejectedImages).filter(u => typeof u === 'string' && u && !u.startsWith('data:image/'));
 
         // 軽量セーブ履歴の保存（通常版切替前スナップショットを最新5件まで保持）
         if (currentSelectorTargetSlot === 'base' && (existingWData.image || (Array.isArray(existingWData.images) && existingWData.images.length > 0))) {
