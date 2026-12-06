@@ -1571,6 +1571,8 @@
       });
 
       const _regCloudImgInFlight = new Set();
+      window.MOAI_CLOUD_IMAGE_MAP = window.MOAI_CLOUD_IMAGE_MAP || {};
+      window.MOAI_CLOUD_IMAGE_META = window.MOAI_CLOUD_IMAGE_META || {};
       async function hydrateRegisterCloudImages() {
         if (typeof window.collectCloudImageDocIds !== 'function') return;
         const docIds = window.collectCloudImageDocIds(window.worksMasterData, window.customProductsData);

@@ -3570,7 +3570,7 @@
     </section>
   </div>
 
-  <script src="data.js"></script>
+  <script>document.write('<script src="data.js?v=' + Date.now() + '"><\/script>');</script>
   <script src="images/thumbs/thumb_map.js"></script>
   <script type="module">
     // Trigger deploy: 2026-12-03
@@ -3610,10 +3610,16 @@
     //    ・手動アップロード・差し替えした瞬間にお品書き＆POSへ即時反映！
     // ====================================================================
     const _cloudImgInFlight = new Set();
+    window.MOAI_CLOUD_IMAGE_MAP = window.MOAI_CLOUD_IMAGE_MAP || {};
+    window.MOAI_CLOUD_IMAGE_META = window.MOAI_CLOUD_IMAGE_META || {};
+    window.MOAI_TEMP_FILE_LABELS = window.MOAI_TEMP_FILE_LABELS || new Map();
 
     async function saveDataUrlToCloudImg(src, pId, fileName = '') {
       if (!src || typeof src !== 'string') return src;
       if (!src.startsWith('data:image/')) return src; // 既にパスまたは cloudimg:// ならそのまま返す
+
+      window.MOAI_CLOUD_IMAGE_MAP = window.MOAI_CLOUD_IMAGE_MAP || {};
+      window.MOAI_CLOUD_IMAGE_META = window.MOAI_CLOUD_IMAGE_META || {};
 
       const targetDb = db || window.db;
       if (!targetDb) throw new Error('Firestoreデータベースに接続できません');
@@ -19168,19 +19174,21 @@
       processIncomingFiles(capped, { addToTray: false, fromFolder: true });
     };
 
-    // data.js をキャッシュ回避して再読込し、同期済みフォルダ一覧を即時更新
-    window.reloadLocalAssetsDataJs = function() {
+    // data.js をキャッシュ回避して fetch し、最新の WORK_FOLDER_ASSETS のみを安全に反映（const再宣言エラーなし！）
+    window.reloadLocalAssetsDataJs = async function() {
       if (!currentSelectorPosId) return;
       const statusEl = document.getElementById('img-manager-status');
       if (statusEl) statusEl.textContent = '🔄 フォルダ最新データ (data.js) を再読み込み中...';
 
-      const oldScript = document.getElementById('dynamic-data-js-reload');
-      if (oldScript) oldScript.remove();
+      try {
+        const res = await fetch(`data.js?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const match = text.match(/window\.WORK_FOLDER_ASSETS\s*=\s*(\{[\s\S]*?\});/);
+        if (match && match[1]) {
+          window.WORK_FOLDER_ASSETS = JSON.parse(match[1]);
+        }
 
-      const s = document.createElement('script');
-      s.id = 'dynamic-data-js-reload';
-      s.src = `data.js?t=${Date.now()}`;
-      s.onload = () => {
         if (!currentSelectorPosId) return;
         const pId = currentSelectorPosId;
         const allProducts = window.getFullMasterProducts ? window.getFullMasterProducts(window.customProductsData) : MASTER_PRODUCTS;
@@ -19193,11 +19201,10 @@
         if (statusEl) {
           statusEl.textContent = `✅ 最新の同期データを再読込しました（Studio: ${currentCandidateImages.studio.length}枚 / RAW: ${currentCandidateImages.raw.length}枚）`;
         }
-      };
-      s.onerror = () => {
-        if (statusEl) statusEl.textContent = '⚠️ data.js の再読込に失敗しました。「📂 ローカルフォルダから直接読込」をお使いください。';
-      };
-      document.head.appendChild(s);
+      } catch (err) {
+        console.warn('data.js reload error:', err);
+        if (statusEl) statusEl.textContent = '⚠️ 同期データの再読込に失敗しました。「📂 ローカルフォルダから直接読込」をお使いください。';
+      }
     };
 
     function processIncomingFiles(fileList, options = {}) {

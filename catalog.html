@@ -3703,6 +3703,8 @@ ${variantSelectorHtml}
     let unsubscribeEventInventory = null;
 
     const _catalogCloudImgInFlight = new Set();
+    window.MOAI_CLOUD_IMAGE_MAP = window.MOAI_CLOUD_IMAGE_MAP || {};
+    window.MOAI_CLOUD_IMAGE_META = window.MOAI_CLOUD_IMAGE_META || {};
     async function hydrateCatalogCloudImages() {
       if (typeof window.collectCloudImageDocIds !== 'function') return;
       const docIds = window.collectCloudImageDocIds(window.worksMasterData, window.customProductsData);
