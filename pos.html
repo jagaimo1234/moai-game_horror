@@ -2034,11 +2034,14 @@
                 <button type="button" onclick="document.getElementById('img-manager-file-input').click()" style="background:rgba(255,159,28,0.18); border:1px solid #ff9f1c; color:#ffb84d; font-size:11px; padding:6px 11px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:4px;" title="PCやスマホから画像を直接アップロードして追加">
                   <span>📸</span> 写真を追加 (直接UP)
                 </button>
-                <button type="button" onclick="document.getElementById('img-manager-folder-input').click()" style="background:rgba(46,204,113,0.16); border:1px solid #2ecc71; color:#58d68d; font-size:11px; padding:6px 11px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:4px;" title="PCのローカルフォルダ（サブフォルダ含む）を待ち時間ゼロで丸ごと候補に表示">
-                  <span>📂</span> ローカルフォルダから直接読込
+                <button type="button" id="btn-kurima-folder-sync" onclick="syncCurrentWorkKurimaFolder(false)" style="background:rgba(46,204,113,0.22); border:1.5px solid #2ecc71; color:#6ee7b7; font-size:11px; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:4px; box-shadow:0 0 10px rgba(46,204,113,0.2);" title="PCのクリマフォルダ (images/kurima/作品ID/) を直接スキャンして新着のRAW/Studio画像を即座に同期します（初回のみフォルダ選択・以降ワンクリック）">
+                  <span>🔄</span> <span id="btn-kurima-sync-label">クリマフォルダ同期</span>
                 </button>
-                <button type="button" onclick="reloadLocalAssetsDataJs()" style="background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.22); color:#ddd; font-size:11px; padding:6px 10px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:4px;" title="同期済みの最新フォルダ一覧 (data.js) を再読み込みします">
-                  <span>🔄</span> 同期再読込
+                <button type="button" onclick="syncCurrentWorkKurimaFolder(true)" style="background:rgba(46,204,113,0.08); border:1px solid rgba(46,204,113,0.45); color:#86efac; font-size:11px; padding:6px 9px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:4px;" title="連携するローカルフォルダ（images/kurima または作品フォルダ）を選び直します">
+                  <span>📂</span> フォルダ変更
+                </button>
+                <button type="button" onclick="reloadLocalAssetsDataJs()" style="background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.22); color:#ddd; font-size:11px; padding:6px 10px; border-radius:6px; cursor:pointer; font-weight:bold; display:flex; align-items:center; gap:4px;" title="GitHub反映済みの最新フォルダ一覧 (data.js) を再読み込みします">
+                  <span>☁️</span> data.js再読込
                 </button>
               </div>
             </div>
@@ -18637,6 +18640,9 @@
 
     function resolveDisplayImg(src) {
       if (!src) return window.NO_IMAGE_PLACEHOLDER || '';
+      if (typeof localFolderBlobMap !== 'undefined' && localFolderBlobMap.has(src)) {
+        return localFolderBlobMap.get(src);
+      }
       return (typeof window.resolveImageSrc === 'function') ? window.resolveImageSrc(src) : src;
     }
 
@@ -18701,6 +18707,7 @@
         const isRaw = rawSrc && (rawSrc.toLowerCase().includes("/raw/") || rawSrc.toLowerCase().includes("_raw"));
         const isCloud = rawSrc && rawSrc.startsWith("cloudimg://");
         const isPendingData = rawSrc && rawSrc.startsWith("data:");
+        const isLocalNew = rawSrc && typeof localFolderOnlyPaths !== 'undefined' && localFolderOnlyPaths.has(rawSrc);
         if (isCloud) {
           kindEl.textContent = "☁️ クラウド即時保存済";
           kindEl.style.color = "#2ecc71";
@@ -18709,6 +18716,10 @@
           kindEl.textContent = "✨ 新規UP (確定で保存)";
           kindEl.style.color = "#ffd166";
           kindEl.style.background = "rgba(255,209,102,0.18)";
+        } else if (isLocalNew) {
+          kindEl.textContent = isRaw ? "💻 ローカル新着 RAW (確定で即公開)" : "💻 ローカル新着 Studio (確定で即公開)";
+          kindEl.style.color = "#6ee7b7";
+          kindEl.style.background = "rgba(46,204,113,0.2)";
         } else if (isRaw) {
           kindEl.textContent = "📸 RAW元画像";
           kindEl.style.color = "#ff9f1c";
@@ -19641,6 +19652,11 @@
       renderImagePool();
       window.updateInspectImageUI();
       updateBackupSelectUI(pId, wData);
+      if (typeof updateKurimaSyncButtonLabel === 'function') updateKurimaSyncButtonLabel();
+      // 既にこのセッションでフォルダ許可済みなら、作品切替時に自動で最新ローカル画像を同期
+      if (typeof syncCurrentWorkKurimaFolder === 'function') {
+        syncCurrentWorkKurimaFolder(false, true);
+      }
 
       const modalEl = document.getElementById('work-image-selector-modal');
       if (modalEl) {
@@ -19806,6 +19822,279 @@
       processIncomingFiles(capped, { addToTray: false, fromFolder: true });
     };
 
+    // =========================================================================
+    // クリマローカルフォルダ直接同期 (File System Access API + IndexedDB 永続記憶)
+    // 初回だけ images/kurima フォルダを選択すれば、以降はボタン1クリックで
+    // 開いている作品の raw/・studio/（サブフォルダ含む）を0.1秒で同期します！
+    // =========================================================================
+    const KURIMA_IDB_NAME = 'moai_pos_local_handles_v1';
+    const KURIMA_IDB_STORE = 'handles';
+    const KURIMA_IDB_KEY = 'kurima_root';
+
+    let cachedKurimaDirHandle = null;
+    const localFolderBlobMap = new Map(); // canonicalRelPath -> objectURL
+    const localFolderFileMap = new Map(); // canonicalRelPath -> File
+    const localFolderOnlyPaths = new Set(); // canonicalRelPath not yet in data.js WORK_FOLDER_ASSETS
+    const sessionFolderSyncedByWork = {}; // pId -> { studio: [], raw: [] }
+
+    function openKurimaHandleDB() {
+      return new Promise((resolve) => {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open(KURIMA_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const idb = req.result;
+          if (!idb.objectStoreNames.contains(KURIMA_IDB_STORE)) {
+            idb.createObjectStore(KURIMA_IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    async function saveKurimaDirHandle(handle) {
+      cachedKurimaDirHandle = handle;
+      try {
+        const idb = await openKurimaHandleDB();
+        if (!idb) return;
+        await new Promise((resolve) => {
+          const tx = idb.transaction(KURIMA_IDB_STORE, 'readwrite');
+          tx.objectStore(KURIMA_IDB_STORE).put(handle, KURIMA_IDB_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch (e) {
+        console.warn('kurima handle save skipped:', e);
+      }
+      updateKurimaSyncButtonLabel();
+    }
+
+    async function loadKurimaDirHandle() {
+      if (cachedKurimaDirHandle) return cachedKurimaDirHandle;
+      try {
+        const idb = await openKurimaHandleDB();
+        if (!idb) return null;
+        const handle = await new Promise((resolve) => {
+          const tx = idb.transaction(KURIMA_IDB_STORE, 'readonly');
+          const req = tx.objectStore(KURIMA_IDB_STORE).get(KURIMA_IDB_KEY);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+        if (handle) cachedKurimaDirHandle = handle;
+        return handle;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function updateKurimaSyncButtonLabel() {
+      const labelEl = document.getElementById('btn-kurima-sync-label');
+      if (!labelEl) return;
+      const h = await loadKurimaDirHandle();
+      if (h && h.name) {
+        labelEl.textContent = `クリマフォルダ同期 (${h.name})`;
+      } else {
+        labelEl.textContent = 'クリマフォルダ同期 (初回設定)';
+      }
+    }
+
+    async function collectImagesFromDirHandle(dirHandle, relPrefix, outList) {
+      for await (const [name, entry] of dirHandle.entries()) {
+        if (!name || name.startsWith('.')) continue;
+        if (entry.kind === 'directory') {
+          if (name.toLowerCase() === 'node_modules' || name.toLowerCase() === 'thumbs') continue;
+          await collectImagesFromDirHandle(entry, `${relPrefix}/${name}`, outList);
+        } else if (entry.kind === 'file') {
+          if (!/\.(jpg|jpeg|png|webp|jfif|gif|bmp)$/i.test(name)) continue;
+          try {
+            const file = await entry.getFile();
+            outList.push({
+              relPath: `${relPrefix}/${name}`,
+              file,
+              lastModified: file.lastModified || 0
+            });
+          } catch (e) {}
+        }
+      }
+    }
+
+    window.syncCurrentWorkKurimaFolder = async function(forcePick = false, silentAuto = false) {
+      if (!currentSelectorPosId) return;
+      const pId = currentSelectorPosId;
+      const statusEl = document.getElementById('img-manager-status');
+
+      // File System Access API 非対応ブラウザ（iPhone Safari / Firefox等）は従来のフォルダ選択へフォールバック
+      if (typeof window.showDirectoryPicker !== 'function') {
+        if (silentAuto) return;
+        const fallbackInput = document.getElementById('img-manager-folder-input');
+        if (fallbackInput) fallbackInput.click();
+        return;
+      }
+
+      try {
+        let rootHandle = forcePick ? null : await loadKurimaDirHandle();
+
+        if (!rootHandle) {
+          if (silentAuto) return;
+          if (statusEl) statusEl.textContent = '📂 PC上の「images/kurima」フォルダ（または作品フォルダ）を選択してください...';
+          rootHandle = await window.showDirectoryPicker({
+            id: 'moai-kurima-root',
+            mode: 'read'
+          });
+          await saveKurimaDirHandle(rootHandle);
+        }
+
+        // 権限チェック（自動同期時は既に許可済みの場合だけ実行し、ポップアップを出さない）
+        const permOpt = { mode: 'read' };
+        let perm = await rootHandle.queryPermission(permOpt);
+        if (perm !== 'granted') {
+          if (silentAuto) return;
+          perm = await rootHandle.requestPermission(permOpt);
+          if (perm !== 'granted') {
+            if (statusEl) statusEl.textContent = '⚠️ フォルダの読み取り許可がキャンセルされました';
+            return;
+          }
+        }
+
+        if (!silentAuto && statusEl) {
+          statusEl.textContent = `🔄 クリマフォルダ (${rootHandle.name}) から「${pId}」の最新画像をスキャン中...`;
+        }
+
+        // ついでに data.js の公開済み一覧もバックグラウンド更新（公開済 vs ローカル新着の正確判定）
+        try {
+          const res = await fetch(`data.js?t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) {
+            const text = await res.text();
+            const match = text.match(/window\.WORK_FOLDER_ASSETS\s*=\s*(\{[\s\S]*?\});/);
+            if (match && match[1]) {
+              window.WORK_FOLDER_ASSETS = JSON.parse(match[1]);
+            }
+          }
+        } catch (e) {}
+
+        // 1. 連携フォルダが「kurima」親フォルダか、「images」か、プロジェクトルートか、作品フォルダ直下かを自動判定
+        let kurimaHandle = rootHandle;
+        try {
+          const subKurima = await rootHandle.getDirectoryHandle('kurima');
+          if (subKurima) kurimaHandle = subKurima;
+        } catch (e) {}
+        try {
+          const subImages = await rootHandle.getDirectoryHandle('images');
+          if (subImages) {
+            const subKurima2 = await subImages.getDirectoryHandle('kurima');
+            if (subKurima2) kurimaHandle = subKurima2;
+          }
+        } catch (e) {}
+
+        const candidateFolderNames = [pId];
+        if (pId.endsWith('_gray')) candidateFolderNames.push(pId.replace(/_gray$/, ''));
+        if (pId === 'osuwari_moai_pen') candidateFolderNames.push('hadagi_osuwari_moai_pen');
+
+        const foundDirs = [];
+        for (const fName of candidateFolderNames) {
+          try {
+            const dHandle = await kurimaHandle.getDirectoryHandle(fName);
+            if (dHandle) foundDirs.push({ folderName: fName, handle: dHandle });
+          } catch (e) {}
+        }
+
+        // 親フォルダ内に作品フォルダが無い場合、選んだフォルダ自体が作品フォルダか確認
+        if (foundDirs.length === 0) {
+          const rootLower = (kurimaHandle.name || '').toLowerCase();
+          let looksLikeWorkDir = (rootLower === pId.toLowerCase());
+          if (!looksLikeWorkDir) {
+            try { await kurimaHandle.getDirectoryHandle('studio'); looksLikeWorkDir = true; } catch (e) {}
+          }
+          if (!looksLikeWorkDir) {
+            try { await kurimaHandle.getDirectoryHandle('raw'); looksLikeWorkDir = true; } catch (e) {}
+          }
+          if (looksLikeWorkDir) {
+            foundDirs.push({ folderName: pId, handle: kurimaHandle });
+          }
+        }
+
+        if (foundDirs.length === 0) {
+          if (!silentAuto && statusEl) {
+            statusEl.textContent = `⚠️ 「${kurimaHandle.name}」内に作品フォルダ (${pId}) が見つかりませんでした。「📂 フォルダ変更」から images/kurima を選び直してください。`;
+          }
+          return;
+        }
+
+        // 2. 対象フォルダ配下の全画像（raw / studio / 任意サブフォルダ）を再帰収集
+        const scannedFiles = [];
+        for (const item of foundDirs) {
+          await collectImagesFromDirHandle(item.handle, `images/kurima/${item.folderName}`, scannedFiles);
+        }
+        scannedFiles.sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+
+        // 既存の公開済みパス集合を構築
+        const publishedSet = new Set();
+        const wa = (window.WORK_FOLDER_ASSETS && (window.WORK_FOLDER_ASSETS[pId] || window.WORK_FOLDER_ASSETS[pId.replace(/_gray$/, '')])) || {};
+        (wa.studio || []).forEach(u => publishedSet.add(u.toLowerCase()));
+        (wa.raw || []).forEach(u => publishedSet.add(u.toLowerCase()));
+        if (pId === 'osuwari_moai_pen' && window.WORK_FOLDER_ASSETS && window.WORK_FOLDER_ASSETS['hadagi_osuwari_moai_pen']) {
+          const ha = window.WORK_FOLDER_ASSETS['hadagi_osuwari_moai_pen'];
+          (ha.studio || []).forEach(u => publishedSet.add(u.toLowerCase()));
+          (ha.raw || []).forEach(u => publishedSet.add(u.toLowerCase()));
+        }
+
+        const syncedStudio = [];
+        const syncedRaw = [];
+        let localNewCount = 0;
+
+        for (const entry of scannedFiles) {
+          const relPath = entry.relPath;
+          const prevBlob = localFolderBlobMap.get(relPath);
+          if (prevBlob) {
+            try { URL.revokeObjectURL(prevBlob); } catch (e) {}
+          }
+          const blobUrl = URL.createObjectURL(entry.file);
+          localFolderBlobMap.set(relPath, blobUrl);
+          localFolderFileMap.set(relPath, entry.file);
+
+          if (!publishedSet.has(relPath.toLowerCase())) {
+            localFolderOnlyPaths.add(relPath);
+            localNewCount++;
+          } else {
+            localFolderOnlyPaths.delete(relPath);
+          }
+
+          const lower = relPath.toLowerCase();
+          if (lower.includes('/raw/') || lower.includes('_raw_') || lower.includes('_raw.')) {
+            syncedRaw.push(relPath);
+          } else {
+            syncedStudio.push(relPath);
+          }
+        }
+
+        sessionFolderSyncedByWork[pId] = { studio: syncedStudio, raw: syncedRaw };
+
+        if (currentSelectorPosId !== pId) return;
+        const allProducts = window.getFullMasterProducts ? window.getFullMasterProducts(window.customProductsData) : MASTER_PRODUCTS;
+        const p = allProducts.find(item => item.id === pId) || { id: pId };
+        const wData = (window.worksMasterData && window.worksMasterData[pId]) || {};
+        buildCandidatePool(pId, p, wData);
+        renderDraftTray();
+        renderImagePool();
+        window.updateInspectImageUI();
+        updateKurimaSyncButtonLabel();
+
+        if (statusEl) {
+          const newBadge = localNewCount > 0 ? `（新着 ${localNewCount}枚を即時反映！）` : '（すべて最新です）';
+          statusEl.textContent = `✅ クリマフォルダ同期完了${newBadge} — Studio: ${syncedStudio.length}枚 / RAW: ${syncedRaw.length}枚`;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          if (statusEl) statusEl.textContent = '';
+          return;
+        }
+        console.warn('kurima folder sync error:', err);
+        if (!silentAuto && statusEl) {
+          statusEl.textContent = `⚠️ フォルダ同期エラー: ${err.message || err}`;
+        }
+      }
+    };
+
     // data.js をキャッシュ回避して fetch し、最新の WORK_FOLDER_ASSETS のみを安全に反映（const再宣言エラーなし！）
     window.reloadLocalAssetsDataJs = async function() {
       if (!currentSelectorPosId) return;
@@ -19941,6 +20230,13 @@
           if (v && Array.isArray(v.images)) v.images.forEach(addSafe);
         });
       }
+      // ブラウザから直接同期した最新クリマフォルダ画像（新着ファイルを先頭へ！）
+      const localSynced = sessionFolderSyncedByWork[pId];
+      if (localSynced) {
+        if (Array.isArray(localSynced.studio)) localSynced.studio.forEach(addSafe);
+        if (Array.isArray(localSynced.raw)) localSynced.raw.forEach(addSafe);
+      }
+
       // WORK_FOLDER_ASSETS (data.js からのディスクスキャン)
       if (window.WORK_FOLDER_ASSETS) {
         const assetObj = window.WORK_FOLDER_ASSETS[pId] || window.WORK_FOLDER_ASSETS[pId.replace('_gray', '')] || {};
@@ -20083,8 +20379,9 @@
         const isRaw = src.toLowerCase().includes('/raw/') || src.toLowerCase().includes('_raw');
         const isCloud = src.startsWith('cloudimg://');
         const isPending = src.startsWith('data:');
-        const tagText = isRejected ? '🚫 不採用' : (isShortlisted ? '⭐ 候補' : (isCloud ? '☁️ UP済' : (isPending ? '✨ 未保存' : (isRaw ? 'RAW' : 'Studio'))));
-        const tagColor = isRejected ? '#fff' : (isShortlisted ? '#6ee7b7' : (isCloud ? '#2ecc71' : (isPending ? '#ffd166' : (isRaw ? '#ff9f1c' : '#70d6ff'))));
+        const isLocalNew = typeof localFolderOnlyPaths !== 'undefined' && localFolderOnlyPaths.has(src);
+        const tagText = isRejected ? '🚫 不採用' : (isShortlisted ? '⭐ 候補' : (isCloud ? '☁️ UP済' : (isPending ? '✨ 未保存' : (isLocalNew ? (isRaw ? '💻 新着RAW' : '💻 新着Studio') : (isRaw ? 'RAW' : 'Studio')))));
+        const tagColor = isRejected ? '#fff' : (isShortlisted ? '#6ee7b7' : (isCloud ? '#2ecc71' : (isPending ? '#ffd166' : (isLocalNew ? '#6ee7b7' : (isRaw ? '#ff9f1c' : '#70d6ff')))));
 
         const safeTitle = filename.replace(/"/g, '&quot;');
         const borderCol = isRejected
@@ -20349,10 +20646,15 @@
           throw new Error('Firestoreデータベースに接続できませんでした');
         }
 
-        // 1. 新規アップロードされた DataURL 画像を 1枚1ドキュメント (settings/work_img_*) へ確実に保存し cloudimg:// 参照に変換！
+        // 1. 新規アップロードされた DataURL 画像 および ローカル新着ファイル (Git未プッシュ) を
+        //    1枚1ドキュメント (settings/work_img_*) へ確実に保存し cloudimg:// 参照に変換！
         const newlyUploadedRefs = [];
         const resolvedDraftRefs = [];
-        const pendingUploadsCount = currentDraftImages.filter(u => typeof u === 'string' && u.startsWith('data:image/')).length;
+        const needsUpload = (u) => typeof u === 'string' && (
+          u.startsWith('data:image/') ||
+          (typeof localFolderOnlyPaths !== 'undefined' && localFolderOnlyPaths.has(u) && typeof localFolderFileMap !== 'undefined' && localFolderFileMap.has(u))
+        );
+        const pendingUploadsCount = currentDraftImages.filter(needsUpload).length;
         let uploadDoneCount = 0;
 
         for (let i = 0; i < currentDraftImages.length; i++) {
@@ -20368,6 +20670,15 @@
               const sIdx = sessionLocalUploadsByWork[pId].indexOf(item);
               if (sIdx !== -1) sessionLocalUploadsByWork[pId][sIdx] = ref;
             }
+          } else if (typeof item === 'string' && typeof localFolderOnlyPaths !== 'undefined' && localFolderOnlyPaths.has(item) && typeof localFolderFileMap !== 'undefined' && localFolderFileMap.has(item)) {
+            uploadDoneCount++;
+            if (statusEl) statusEl.textContent = `☁️ ローカル新着画像をクラウドへ即時アップロード中 (${uploadDoneCount}/${pendingUploadsCount})...`;
+            const fileObj = localFolderFileMap.get(item);
+            const compressed = await compressImageFile(fileObj);
+            const ref = await saveDataUrlToCloudImg(compressed.dataUrl, pId);
+            if (window.MOAI_TEMP_FILE_LABELS) window.MOAI_TEMP_FILE_LABELS.set(ref, item.split('/').pop());
+            resolvedDraftRefs.push(ref);
+            newlyUploadedRefs.push(ref);
           } else if (item) {
             resolvedDraftRefs.push(item);
           }
