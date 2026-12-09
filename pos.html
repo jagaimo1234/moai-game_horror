@@ -19653,9 +19653,12 @@
       window.updateInspectImageUI();
       updateBackupSelectUI(pId, wData);
       if (typeof updateKurimaSyncButtonLabel === 'function') updateKurimaSyncButtonLabel();
-      // 既にこのセッションでフォルダ許可済みなら、作品切替時に自動で最新ローカル画像を同期
-      if (typeof syncCurrentWorkKurimaFolder === 'function') {
-        syncCurrentWorkKurimaFolder(false, true);
+      // PC直結ブリッジ（http://127.0.0.1:3849）または許可済みフォルダからゼロクリック即時同期＋自動監視開始
+      if (typeof autoSyncCurrentWorkFromLocal === 'function') {
+        autoSyncCurrentWorkFromLocal(pId);
+      }
+      if (typeof startKurimaLiveWatcher === 'function') {
+        startKurimaLiveWatcher();
       }
 
       const modalEl = document.getElementById('work-image-selector-modal');
@@ -19705,6 +19708,7 @@
     };
 
     window.closeWorkImageSelectorModal = function() {
+      if (typeof stopKurimaLiveWatcher === 'function') stopKurimaLiveWatcher();
       if (typeof window.closeImageLightbox === 'function') window.closeImageLightbox();
       const modalEl = document.getElementById('work-image-selector-modal');
       if (modalEl) modalEl.style.display = 'none';
@@ -19823,19 +19827,162 @@
     };
 
     // =========================================================================
-    // クリマローカルフォルダ直接同期 (File System Access API + IndexedDB 永続記憶)
-    // 初回だけ images/kurima フォルダを選択すれば、以降はボタン1クリックで
-    // 開いている作品の raw/・studio/（サブフォルダ含む）を0.1秒で同期します！
+    // クリマローカルフォルダ即時同期システム (2段構え)
+    //   1) PC直結リアルタイムブリッジ (http://127.0.0.1:3849 / scripts/watch_master.js)
+    //      → クリック0回・ダイアログ0回で既存作品/新作の全フォルダを0.05秒で自動読込＆2秒監視！
+    //   2) File System Access API + IndexedDB フォールバック
+    //      → ブリッジ未起動時でも初回だけ kurima を選べば以降ワンクリック同期！
     // =========================================================================
+    const KURIMA_BRIDGE_URL = 'http://127.0.0.1:3849';
     const KURIMA_IDB_NAME = 'moai_pos_local_handles_v1';
     const KURIMA_IDB_STORE = 'handles';
     const KURIMA_IDB_KEY = 'kurima_root';
 
+    const POS_WORK_FOLDER_ALIASES = {
+      dev_1777653497790: ['mini_osuwari_keychain'],
+      osuwari_moai_pen: ['hadagi_osuwari_moai_pen'],
+      moai_lure_stand: ['machoi_moai_lure_stand'],
+      moai_highleg: ['ハイレグモアイ_master'],
+      moai_robo_mk2_gray: ['moai_robo_mk2']
+    };
+
+    let kurimaBridgeOnline = false;
+    let lastKurimaBridgeSeq = null;
+    let kurimaLiveWatcherTimer = null;
     let cachedKurimaDirHandle = null;
-    const localFolderBlobMap = new Map(); // canonicalRelPath -> objectURL
-    const localFolderFileMap = new Map(); // canonicalRelPath -> File
+    const localFolderBlobMap = new Map(); // canonicalRelPath -> objectURL or bridge URL
+    const localFolderFileMap = new Map(); // canonicalRelPath -> File (when from File System Access API)
     const localFolderOnlyPaths = new Set(); // canonicalRelPath not yet in data.js WORK_FOLDER_ASSETS
     const sessionFolderSyncedByWork = {}; // pId -> { studio: [], raw: [] }
+
+    function getPublishedPathSetForWork(pId) {
+      const publishedSet = new Set();
+      if (!window.WORK_FOLDER_ASSETS) return publishedSet;
+      const keys = [pId];
+      if (pId.endsWith('_gray')) keys.push(pId.replace(/_gray$/, ''));
+      if (POS_WORK_FOLDER_ALIASES[pId]) POS_WORK_FOLDER_ALIASES[pId].forEach(a => keys.push(a));
+      keys.forEach(k => {
+        const wa = window.WORK_FOLDER_ASSETS[k];
+        if (!wa) return;
+        (wa.studio || []).forEach(u => publishedSet.add(u.toLowerCase()));
+        (wa.raw || []).forEach(u => publishedSet.add(u.toLowerCase()));
+      });
+      return publishedSet;
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 1500) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: ctrl.signal, cache: 'no-store' });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchLiveBridgeWorkImages(pId, options = {}) {
+      const { silent = false, triggerSyncMaster = false } = options;
+      if (!pId) return false;
+      const statusEl = document.getElementById('img-manager-status');
+
+      try {
+        if (triggerSyncMaster) {
+          try {
+            await fetchWithTimeout(`${KURIMA_BRIDGE_URL}/api/sync-master`, { method: 'POST' }, 6000);
+          } catch (e) {}
+        }
+
+        const res = await fetchWithTimeout(
+          `${KURIMA_BRIDGE_URL}/api/work-images?id=${encodeURIComponent(pId)}&t=${Date.now()}`,
+          {},
+          1500
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error('Bridge error');
+
+        kurimaBridgeOnline = true;
+        lastKurimaBridgeSeq = data.seq;
+
+        const publishedSet = getPublishedPathSetForWork(pId);
+        const studioList = Array.isArray(data.studio) ? data.studio : [];
+        const rawList = Array.isArray(data.raw) ? data.raw : [];
+        const mtimes = data.mtimes || {};
+        let localNewCount = 0;
+
+        [...studioList, ...rawList].forEach(relPath => {
+          const ver = mtimes[relPath] || data.seq || Date.now();
+          const bridgeImgUrl = `${KURIMA_BRIDGE_URL}/local-file?path=${encodeURIComponent(relPath)}&v=${ver}`;
+          localFolderBlobMap.set(relPath, bridgeImgUrl);
+          if (!publishedSet.has(relPath.toLowerCase())) {
+            localFolderOnlyPaths.add(relPath);
+            localNewCount++;
+          } else {
+            localFolderOnlyPaths.delete(relPath);
+          }
+        });
+
+        sessionFolderSyncedByWork[pId] = { studio: studioList, raw: rawList };
+
+        if (currentSelectorPosId !== pId) return true;
+        const allProducts = window.getFullMasterProducts ? window.getFullMasterProducts(window.customProductsData) : MASTER_PRODUCTS;
+        const p = allProducts.find(item => item.id === pId) || { id: pId };
+        const wData = (window.worksMasterData && window.worksMasterData[pId]) || {};
+        buildCandidatePool(pId, p, wData);
+        renderDraftTray();
+        renderImagePool();
+        window.updateInspectImageUI();
+        updateKurimaSyncButtonLabel();
+
+        if (statusEl && (!silent || localNewCount > 0)) {
+          const folderInfo = (data.folders && data.folders.length > 0) ? ` [${data.folders.join(', ')}]` : '';
+          const newBadge = localNewCount > 0 ? `（新着 ${localNewCount}枚を即時反映！）` : '（最新状態）';
+          statusEl.textContent = `🟢 PC直結リアルタイム同期${folderInfo}${newBadge} — Studio: ${studioList.length}枚 / RAW: ${rawList.length}枚`;
+        }
+        return true;
+      } catch (e) {
+        kurimaBridgeOnline = false;
+        return false;
+      }
+    }
+
+    async function autoSyncCurrentWorkFromLocal(pId) {
+      const ok = await fetchLiveBridgeWorkImages(pId, { silent: true });
+      if (!ok) {
+        // ブリッジ未起動時は、既に許可済みの File System Access API ハンドルがあれば自動同期
+        await syncCurrentWorkKurimaFolder(false, true);
+      }
+    }
+
+    function startKurimaLiveWatcher() {
+      stopKurimaLiveWatcher();
+      kurimaLiveWatcherTimer = setInterval(async () => {
+        const modalEl = document.getElementById('work-image-selector-modal');
+        if (!modalEl || modalEl.style.display === 'none' || !currentSelectorPosId) {
+          stopKurimaLiveWatcher();
+          return;
+        }
+        if (!kurimaBridgeOnline) return;
+        try {
+          const res = await fetchWithTimeout(`${KURIMA_BRIDGE_URL}/api/health?t=${Date.now()}`, {}, 900);
+          if (!res.ok) return;
+          const info = await res.json();
+          if (info && info.ok && info.seq !== lastKurimaBridgeSeq) {
+            await fetchLiveBridgeWorkImages(currentSelectorPosId, { silent: false });
+          }
+        } catch (e) {
+          kurimaBridgeOnline = false;
+          updateKurimaSyncButtonLabel();
+        }
+      }, 2000);
+    }
+
+    function stopKurimaLiveWatcher() {
+      if (kurimaLiveWatcherTimer) {
+        clearInterval(kurimaLiveWatcherTimer);
+        kurimaLiveWatcherTimer = null;
+      }
+    }
 
     function openKurimaHandleDB() {
       return new Promise((resolve) => {
@@ -19890,6 +20037,10 @@
     async function updateKurimaSyncButtonLabel() {
       const labelEl = document.getElementById('btn-kurima-sync-label');
       if (!labelEl) return;
+      if (kurimaBridgeOnline) {
+        labelEl.textContent = 'PC直結同期中 (即時更新)';
+        return;
+      }
       const h = await loadKurimaDirHandle();
       if (h && h.name) {
         labelEl.textContent = `クリマフォルダ同期 (${h.name})`;
@@ -19922,6 +20073,15 @@
       if (!currentSelectorPosId) return;
       const pId = currentSelectorPosId;
       const statusEl = document.getElementById('img-manager-status');
+
+      // まずPC直結リアルタイムブリッジ (http://127.0.0.1:3849) が起動していれば0.05秒で即時同期！
+      if (!forcePick) {
+        const bridgeOk = await fetchLiveBridgeWorkImages(pId, {
+          silent: silentAuto,
+          triggerSyncMaster: !silentAuto
+        });
+        if (bridgeOk) return;
+      }
 
       // File System Access API 非対応ブラウザ（iPhone Safari / Firefox等）は従来のフォルダ選択へフォールバック
       if (typeof window.showDirectoryPicker !== 'function') {
@@ -19988,7 +20148,11 @@
 
         const candidateFolderNames = [pId];
         if (pId.endsWith('_gray')) candidateFolderNames.push(pId.replace(/_gray$/, ''));
-        if (pId === 'osuwari_moai_pen') candidateFolderNames.push('hadagi_osuwari_moai_pen');
+        if (POS_WORK_FOLDER_ALIASES[pId]) {
+          POS_WORK_FOLDER_ALIASES[pId].forEach(a => {
+            if (!candidateFolderNames.includes(a)) candidateFolderNames.push(a);
+          });
+        }
 
         const foundDirs = [];
         for (const fName of candidateFolderNames) {
@@ -20652,7 +20816,9 @@
         const resolvedDraftRefs = [];
         const needsUpload = (u) => typeof u === 'string' && (
           u.startsWith('data:image/') ||
-          (typeof localFolderOnlyPaths !== 'undefined' && localFolderOnlyPaths.has(u) && typeof localFolderFileMap !== 'undefined' && localFolderFileMap.has(u))
+          (typeof localFolderOnlyPaths !== 'undefined' && localFolderOnlyPaths.has(u) &&
+            ((typeof localFolderFileMap !== 'undefined' && localFolderFileMap.has(u)) ||
+             (typeof localFolderBlobMap !== 'undefined' && localFolderBlobMap.has(u))))
         );
         const pendingUploadsCount = currentDraftImages.filter(needsUpload).length;
         let uploadDoneCount = 0;
@@ -20670,15 +20836,24 @@
               const sIdx = sessionLocalUploadsByWork[pId].indexOf(item);
               if (sIdx !== -1) sessionLocalUploadsByWork[pId][sIdx] = ref;
             }
-          } else if (typeof item === 'string' && typeof localFolderOnlyPaths !== 'undefined' && localFolderOnlyPaths.has(item) && typeof localFolderFileMap !== 'undefined' && localFolderFileMap.has(item)) {
+          } else if (typeof item === 'string' && typeof localFolderOnlyPaths !== 'undefined' && localFolderOnlyPaths.has(item)) {
             uploadDoneCount++;
             if (statusEl) statusEl.textContent = `☁️ ローカル新着画像をクラウドへ即時アップロード中 (${uploadDoneCount}/${pendingUploadsCount})...`;
-            const fileObj = localFolderFileMap.get(item);
-            const compressed = await compressImageFile(fileObj);
-            const ref = await saveDataUrlToCloudImg(compressed.dataUrl, pId);
-            if (window.MOAI_TEMP_FILE_LABELS) window.MOAI_TEMP_FILE_LABELS.set(ref, item.split('/').pop());
-            resolvedDraftRefs.push(ref);
-            newlyUploadedRefs.push(ref);
+            let fileObj = (typeof localFolderFileMap !== 'undefined') ? localFolderFileMap.get(item) : null;
+            if (!fileObj && typeof localFolderBlobMap !== 'undefined' && localFolderBlobMap.has(item)) {
+              const resp = await fetch(localFolderBlobMap.get(item));
+              const blob = await resp.blob();
+              fileObj = new File([blob], item.split('/').pop() || 'local.png', { type: blob.type || 'image/png' });
+            }
+            if (fileObj) {
+              const compressed = await compressImageFile(fileObj);
+              const ref = await saveDataUrlToCloudImg(compressed.dataUrl, pId);
+              if (window.MOAI_TEMP_FILE_LABELS) window.MOAI_TEMP_FILE_LABELS.set(ref, item.split('/').pop());
+              resolvedDraftRefs.push(ref);
+              newlyUploadedRefs.push(ref);
+            } else {
+              resolvedDraftRefs.push(item);
+            }
           } else if (item) {
             resolvedDraftRefs.push(item);
           }
