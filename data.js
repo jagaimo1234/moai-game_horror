@@ -1593,7 +1593,11 @@ window.WORK_FOLDER_ASSETS = {
       "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151818_005.jpg",
       "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151829_006.jpg",
       "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151852_007.jpg",
-      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151900_008.jpg"
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261206_151900_008.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261209_202602_009.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261209_202613_010.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261209_202623_011.jpg",
+      "images/kurima/nitto_osuwari_moai_penstand/raw/nitto_osuwari_moai_penstand_RAW_20261209_202640_012.jpg"
     ],
     "studio": [
       "images/kurima/nitto_osuwari_moai_penstand/studio/20261101.png",
@@ -1609,6 +1613,14 @@ window.WORK_FOLDER_ASSETS = {
       "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/007_B2.png",
       "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/008_A.png",
       "images/kurima/nitto_osuwari_moai_penstand/studio/edited_20261206/008_B2.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/generated_scenes_20261209/009_home.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/generated_scenes_20261209/009_office.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/generated_scenes_20261209/010_home.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/generated_scenes_20261209/010_office.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/generated_scenes_20261209/011_home.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/generated_scenes_20261209/011_office.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/generated_scenes_20261209/012_home.png",
+      "images/kurima/nitto_osuwari_moai_penstand/studio/generated_scenes_20261209/012_office.png",
       "images/kurima/nitto_osuwari_moai_penstand/studio/ニットおすわりモアイペン立て_master.png",
       "images/kurima/nitto_osuwari_moai_penstand/studio/モアイ型ペンホルダーのデスク風景-4.png",
       "images/kurima/nitto_osuwari_moai_penstand/studio/モアイ型ペンホルダーのデスク風景-6.png",
