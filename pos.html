@@ -11,12 +11,34 @@
     }
   </script>
   <script>
-    window.addEventListener('error', function(e) {
-      alert("⚠️ JSエラーが発生しました:\n" + e.message + "\nファイル: " + e.filename + "\n行番号: " + e.lineno);
-    });
-    window.addEventListener('unhandledrejection', function(e) {
-      alert("⚠️ 非同期処理エラーが発生しました:\n" + e.reason);
-    });
+    (function() {
+      let toastTimer = null;
+      window.showQuietErrorBanner = function(msg) {
+        try {
+          let bar = document.getElementById('pos-quiet-err-toast');
+          if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'pos-quiet-err-toast';
+            bar.style.cssText = 'position:fixed;bottom:14px;right:14px;z-index:99999;max-width:340px;background:rgba(28,16,22,0.94);color:#fca5a5;border:1px solid rgba(239,68,68,0.55);border-radius:10px;padding:10px 14px;font-size:12px;line-height:1.45;box-shadow:0 8px 24px rgba(0,0,0,0.45);pointer-events:none;transition:opacity 0.25s;';
+            (document.body || document.documentElement).appendChild(bar);
+          }
+          bar.textContent = msg;
+          bar.style.opacity = '1';
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => { if (bar) bar.style.opacity = '0'; }, 4500);
+        } catch (_) {}
+      };
+      window.addEventListener('error', function(e) {
+        console.error("[POS JS Error]", e.message, e.filename, e.lineno);
+        window.showQuietErrorBanner("⚠️ 通信または処理で一時エラーが発生しました（操作は継続できます）");
+      });
+      window.addEventListener('unhandledrejection', function(e) {
+        const reasonStr = String(e.reason || '');
+        if (reasonStr.includes('popup-closed-by-user') || reasonStr.includes('cancelled-popup-request')) return;
+        console.error("[POS Async Error]", e.reason);
+        window.showQuietErrorBanner("⚠️ 通信が不安定です。しばらく待ってから再度お試しください");
+      });
+    })();
   
     window.NO_IMAGE_PLACEHOLDER = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><rect width='120' height='120' fill='%231c1c24' rx='12'/><text x='60' y='55' font-size='40' text-anchor='middle' dominant-baseline='middle'>🗿</text><text x='60' y='95' font-size='11' fill='%23888' font-weight='bold' text-anchor='middle' font-family='sans-serif'>NO IMAGE</text></svg>";
 
@@ -47,7 +69,16 @@
     /* Login Screen */
     #login-screen {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      height: 100vh; gap: 20px; text-align: center;
+      height: 100vh; gap: 20px; text-align: center; padding: 20px;
+    }
+    .auth-spinner {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 3px solid rgba(0, 210, 255, 0.22);
+      border-top-color: var(--accent);
+      animation: posAuthSpin 0.85s linear infinite;
+    }
+    @keyframes posAuthSpin {
+      to { transform: rotate(360deg); }
     }
     .btn {
       padding: 12px 24px; border-radius: 8px; border: none; font-size: 16px; font-weight: bold;
@@ -1151,9 +1182,18 @@
 
   <!-- Login Screen -->
   <div id="login-screen">
-    <h2>🔒 管理者ログイン</h2>
-    <p style="color: rgba(255,255,255,0.6); font-size: 14px;">POSシステムを利用するにはログインしてください</p>
-    <button class="btn btn-primary" id="login-btn">Googleでログイン</button>
+    <div id="auth-checking-box" style="display:flex; flex-direction:column; align-items:center; gap:14px;">
+      <div class="auth-spinner"></div>
+      <h2 style="font-size:18px;">🔄 ログイン状態を確認中…</h2>
+      <p style="color: rgba(255,255,255,0.65); font-size: 13px; max-width:300px; line-height:1.6;">
+        回線が混み合っている会場では数秒かかることがあります。<br>ログイン済みであれば自動で管理画面へ切り替わります。
+      </p>
+    </div>
+    <div id="login-form-box" style="display:none; flex-direction:column; align-items:center; gap:16px;">
+      <h2>🔒 管理者ログイン</h2>
+      <p style="color: rgba(255,255,255,0.6); font-size: 14px;">POSシステムを利用するにはログインしてください</p>
+      <button class="btn btn-primary" id="login-btn">Googleでログイン</button>
+    </div>
     <a href="register.html" class="btn" style="background:rgba(0,210,255,0.14); border:1px solid #00d2ff; color:#00d2ff; text-decoration:none; font-size:14px;">⚡ マルシェ会場用・爆速オフラインレジを開く</a>
   </div>
 
@@ -4519,11 +4559,16 @@
 
     // Auth
     document.getElementById('login-btn').addEventListener('click', async () => {
+      if (auth.currentUser) return;
       try {
         await signInWithPopup(auth, provider);
       } catch (error) {
+        if (error && (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request')) {
+          console.log("Login popup closed by user (ignored).");
+          return;
+        }
         console.error("Login Error:", error);
-        alert("ログインに失敗しました。\nローカルでテストする場合は、URLを「http://localhost:8081/pos.html」などの localhost で開くか、FirebaseのAuthorized domainsに現在のURLを追加してください。\n\nエラー内容: " + error.message);
+        window.showQuietErrorBanner("⚠️ ログインに失敗しました: " + (error.code || error.message || error));
       }
     });
     window.logout = () => signOut(auth);
@@ -4801,6 +4846,10 @@
 
         listenToEventData();
       } else {
+        const chkBox = document.getElementById('auth-checking-box');
+        const formBox = document.getElementById('login-form-box');
+        if (chkBox) chkBox.style.display = 'none';
+        if (formBox) formBox.style.display = 'flex';
         document.getElementById('login-screen').style.display = 'flex';
         document.getElementById('app-container').style.display = 'none';
       }
