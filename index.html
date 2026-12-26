@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>KANAZAWA MOATARO | MOAI ART STUDIO</title>
+    <link rel="manifest" href="manifest.json">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&family=DotGothic16&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --accent-color: #00d2ff;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #000;
+            touch-action: none;
+            font-family: 'Outfit', sans-serif;
+            color: #fff;
+        }
+
+        #ui-container {
+            position: absolute;
+            top: env(safe-area-inset-top, 20px);
+            left: 20px;
+            right: auto;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        #ui-text {
+            background: linear-gradient(135deg, rgba(4, 10, 15, 0.88), rgba(17, 22, 28, 0.72));
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 216, 122, 0.34);
+            padding: 11px 12px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            display: inline-block;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255,255,255,0.08);
+            width: min(430px, calc(100vw - 132px));
+            line-height: 1.35;
+            text-shadow: 0 1px 6px rgba(0,0,0,0.85);
+        }
+
+        .hud-main {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 8px;
+            font-weight: 800;
+        }
+
+        .hud-title {
+            color: #fff6cf;
+            font-size: 12px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .hud-pill {
+            display: inline-block;
+            padding: 3px 7px;
+            border-radius: 6px;
+            background: rgba(119, 244, 255, 0.15);
+            border: 1px solid rgba(119, 244, 255, 0.25);
+            color: #e8feff;
+            white-space: nowrap;
+        }
+
+        .hud-danger {
+            background: rgba(255, 79, 99, 0.18);
+            border-color: rgba(255, 118, 136, 0.36);
+            color: #ffd9df;
+        }
+
+        .hud-yogurt-panel {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 9px;
+            align-items: center;
+            padding: 9px;
+            border-radius: 8px;
+            background: rgba(255, 246, 210, 0.09);
+            border: 1px solid rgba(255, 216, 122, 0.22);
+        }
+
+        .hud-yogurt-count {
+            min-width: 76px;
+            text-align: center;
+            color: #fff6cf;
+            font-weight: 900;
+            font-size: 24px;
+        }
+
+        .hud-yogurt-count small {
+            display: block;
+            color: rgba(255,255,255,0.66);
+            font-size: 9px;
+            font-weight: 800;
+        }
+
+        .hud-meter {
+            height: 9px;
+            overflow: hidden;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.13);
+            border: 1px solid rgba(255,255,255,0.14);
+        }
+
+        .hud-meter-fill {
+            height: 100%;
+            width: var(--hud-progress, 0%);
+            border-radius: inherit;
+            background: linear-gradient(90deg, #77f4ff, #fff07a, #ff8a63);
+            box-shadow: 0 0 14px rgba(255, 240, 122, 0.42);
+        }
+
+        .hud-steps {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        .hud-step {
+            padding: 2px 6px;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.08);
+            color: rgba(255,255,255,0.66);
+            font-size: 10px;
+            font-weight: 800;
+        }
+
+        .hud-step.done {
+            background: rgba(119, 244, 255, 0.16);
+            color: #dffcff;
+        }
+
+        .hud-step.warn {
+            background: rgba(255, 200, 87, 0.16);
+            color: #ffe4a0;
+        }
+
+        .hud-goal {
+            margin-top: 7px;
+            color: rgba(255,255,255,0.9);
+        }
+
+        .hud-controls {
+            margin-top: 5px;
+            color: rgba(255,255,255,0.58);
+            font-size: 10px;
+        }
+
+        #shop-dialog {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 18;
+            display: none !important;
+            width: min(540px, calc(100vw - 28px));
+            padding: 20px;
+            border-radius: 12px;
+            background: rgba(7, 18, 24, 0.94);
+            border: 2px solid rgba(255, 216, 122, 0.45);
+            box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+            backdrop-filter: blur(20px);
+            pointer-events: auto;
+            text-align: center;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .shop-header {
+            color: #fff6cf;
+            font-weight: 900;
+            font-size: 15px;
+            margin-bottom: 12px;
+            text-shadow: 0 1px 8px rgba(0,0,0,0.9);
+            line-height: 1.45;
+        }
+
+        .shop-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .moai-cards-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .moai-choice-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1.5px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            padding: 14px 8px;
+            cursor: pointer;
+            transition: all 0.22s cubic-bezier(0.25, 0.8, 0.25, 1);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: inherit;
+            position: relative;
+            outline: none;
+        }
+
+        .moai-choice-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 216, 122, 0.08);
+            border-color: #ffbc69;
+            box-shadow: 0 8px 24px rgba(255, 216, 122, 0.25);
+        }
+
+        .moai-choice-card img {
+            width: 80px;
+            height: 95px;
+            object-fit: contain;
+            margin-bottom: 8px;
+            filter: drop-shadow(0 6px 12px rgba(0,0,0,0.5));
+            transition: transform 0.2s ease;
+        }
+
+        .moai-choice-card:hover img {
+            transform: scale(1.08);
+        }
+
+        .moai-hover-name {
+            position: absolute;
+            top: -24px;
+            background: #ffbc69;
+            color: #101a20;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 900;
+            white-space: nowrap;
+            opacity: 0;
+            transform: translateY(6px);
+            transition: all 0.18s cubic-bezier(0.25, 0.8, 0.25, 1);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .moai-choice-card:hover .moai-hover-name {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .shop-footer {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .shop-actions button {
+            min-height: 42px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.18);
+            font-family: 'Outfit', 'DotGothic16', sans-serif;
+            font-weight: 900;
+            color: #101a20;
+            background: linear-gradient(135deg, #fff07a, #ffba63);
+            cursor: pointer;
+        }
+
+        .shop-actions button.secondary {
+            color: #e8feff;
+            background: rgba(119, 244, 255, 0.12);
+            border-color: rgba(119, 244, 255, 0.3);
+        }
+
+        .shop-actions button.wide {
+            grid-column: span 2;
+        }
+
+        #catalog-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 40;
+            display: none;
+            background: rgba(4, 9, 13, 0.9);
+            pointer-events: auto;
+        }
+
+        #catalog-frame {
+            position: absolute;
+            inset: max(env(safe-area-inset-top, 10px), 10px) 10px max(env(safe-area-inset-bottom, 10px), 10px);
+            width: calc(100% - 20px);
+            height: calc(100% - max(env(safe-area-inset-top, 10px), 10px) - max(env(safe-area-inset-bottom, 10px), 10px));
+            border: 1px solid rgba(255, 216, 122, 0.4);
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        #catalog-close {
+            position: absolute;
+            top: max(env(safe-area-inset-top, 14px), 14px);
+            right: 18px;
+            z-index: 42;
+            border: 1px solid rgba(255,255,255,0.28);
+            border-radius: 8px;
+            padding: 9px 14px;
+            font-family: 'Outfit', 'DotGothic16', sans-serif;
+            font-weight: 900;
+            color: #101a20;
+            background: #fff07a;
+            box-shadow: 0 10px 24px rgba(0,0,0,0.35);
+            cursor: pointer;
+        }
+
+        #controls {
+            position: absolute;
+            right: 24px;
+            bottom: env(safe-area-inset-bottom, 28px);
+            z-index: 15;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .btn-joystick {
+            width: 86px;
+            height: 86px;
+            background: rgba(255, 95, 69, 0.18);
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(255, 170, 120, 0.7);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0;
+            color: #fff3e8;
+            pointer-events: auto;
+            cursor: pointer;
+            transition: transform 0.16s ease, background 0.16s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            user-select: none;
+        }
+
+        .btn-joystick:active {
+            transform: scale(0.9);
+            background: rgba(255, 95, 69, 0.28);
+            border-color: var(--accent-color);
+        }
+
+        #btn-help {
+            display: none;
+            margin-bottom: 10px;
+            background: rgba(74, 183, 255, 0.2);
+            border-color: rgba(119, 244, 255, 0.72);
+            color: #dcfbff;
+        }
+
+        #btn-help.disabled {
+            opacity: 0.5;
+            filter: grayscale(0.35);
+        }
+
+        #mobile-stick {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 86px;
+            height: 86px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.3);
+            background: rgba(0,0,0,0.18);
+            transform: translate(-50%, -50%);
+            display: none;
+            z-index: 18;
+            pointer-events: none;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        }
+
+        #mobile-stick::after {
+            content: "";
+            position: absolute;
+            left: calc(50% + var(--stick-x, 0px));
+            top: calc(50% + var(--stick-y, 0px));
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: rgba(119,244,255,0.72);
+            border: 2px solid rgba(255,255,255,0.7);
+            transform: translate(-50%, -50%);
+        }
+
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(circle at 50% 34%, rgba(119, 244, 255, 0.18), transparent 28%),
+                radial-gradient(circle at 76% 22%, rgba(177, 132, 255, 0.16), transparent 24%),
+                linear-gradient(180deg, #111827 0%, #071316 52%, #020405 100%);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            z-index: 100;
+            cursor: pointer;
+            transition: opacity 0.5s ease;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 20px 12px;
+        }
+
+        .start-card {
+            text-align: center;
+            background: rgba(4, 11, 16, 0.72);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(119, 244, 255, 0.25);
+            padding: 28px;
+            border-radius: 8px;
+            box-shadow: 0 10px 50px rgba(0, 0, 0, 0.8);
+            max-width: min(680px, calc(100vw - 34px));
+            box-sizing: border-box;
+            margin: auto 0; /* Keep centered if space permits */
+        }
+
+        .open-world-card {
+            border-color: rgba(119, 244, 255, 0.45);
+        }
+
+        .title-scene {
+            position: relative;
+            width: min(760px, 100%);
+            min-height: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 0;
+            box-sizing: border-box;
+        }
+
+        /* Mobile adjustments to avoid titles and controls clashing/getting cut off on small screens */
+        @media (max-width: 600px) or (max-height: 720px) {
+            #start-screen {
+                padding: 10px 6px;
+                align-items: flex-start;
+            }
+            .title-moon, .title-moai, .title-author, .title-ground { display: none !important; }
+            .start-card {
+                padding: 16px 12px;
+                margin: 0;
+                width: 100%;
+                background: rgba(4, 11, 16, 0.88);
+            }
+            .game-steps {
+                padding: 10px;
+                margin: 10px auto;
+            }
+        }
+
+        .title-moon { display: none !important; }
+
+        .title-ground { display: none !important; }
+
+        .title-moai { display: none !important; }
+
+        .title-moai::before {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 34%;
+            width: 26%;
+            height: 27%;
+            background: #8f9690;
+            transform: translateX(-50%);
+            border-radius: 5px;
+            box-shadow: -24px -14px 0 -8px #1d2525, 24px -14px 0 -8px #1d2525;
+        }
+
+        .title-author { display: none !important; }
+
+        .title-author::after {
+            content: "作者";
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            color: #fff1ed;
+            font-weight: 800;
+            font-size: clamp(20px, 5vw, 34px);
+            text-shadow: 0 2px 12px rgba(0,0,0,0.85);
+        }
+
+        .title-content {
+            position: relative;
+            z-index: 2;
+            width: min(580px, 100%);
+        }
+
+        .title-kicker {
+            color: #77f4ff;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.18em;
+            margin-bottom: 8px;
+        }
+
+        .title-copy {
+            color: rgba(255,255,255,0.84);
+            font-size: clamp(13px, 3.4vw, 16px);
+            line-height: 1.55;
+            margin: 0 auto 18px;
+            max-width: 520px;
+        }
+
+        .game-steps {
+            background: rgba(119, 244, 255, 0.06);
+            border: 1px solid rgba(119, 244, 255, 0.2);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin: 15px auto;
+            text-align: left;
+            max-width: 480px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .game-steps h3 {
+            margin: 0 0 6px 0;
+            color: #77f4ff;
+            font-size: 14px;
+            text-align: center;
+            font-weight: 800;
+        }
+        .game-steps ul {
+            margin: 0;
+            padding-left: 18px;
+            color: rgba(255, 255, 255, 0.9);
+        }
+        .coupon-tag {
+            background: linear-gradient(90deg, #ffbc69, #ffea79);
+            color: #101a20;
+            font-weight: 900;
+            padding: 4px 8px;
+            border-radius: 4px;
+            display: block;
+            margin-top: 8px;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(255, 188, 105, 0.35);
+        }
+
+        .mission-readout {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin: 16px 0;
+            font-size: 13px;
+            color: rgba(255,255,255,0.82);
+        }
+
+        .stage-select {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 18px;
+            pointer-events: auto;
+        }
+
+        .stage-button {
+            min-width: 126px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid rgba(119, 244, 255, 0.55);
+            background: rgba(14, 28, 36, 0.72);
+            color: #fff;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            letter-spacing: 0;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+        }
+
+        .stage-button.stage-night {
+            border-color: rgba(177, 132, 255, 0.78);
+            background: rgba(28, 22, 48, 0.78);
+        }
+
+        .stage-button span {
+            display: block;
+            margin-top: 3px;
+            font-size: 10px;
+            color: rgba(255,255,255,0.64);
+            line-height: 1.1;
+        }
+
+        .event-links {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            pointer-events: auto;
+        }
+
+        .event-link-button {
+            border: 1px solid rgba(255,255,255,0.34);
+            background: rgba(0,0,0,0.32);
+            color: #fff;
+            padding: 9px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            font-family: 'Outfit', 'DotGothic16', sans-serif;
+        }
+
+        .event-link-button.catalog {
+            border-color: rgba(0, 210, 255, 0.55);
+            color: #77f4ff;
+            background: rgba(0, 210, 255, 0.12);
+        }
+
+        .start-button {
+            background: #77f4ff;
+            color: #071316;
+            border: 0;
+            border-radius: 8px;
+            padding: 12px 24px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #fff, var(--accent-color));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .tap-msg {
+            font-size: 18px;
+            opacity: 0.8;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+
+        @media (max-width: 520px) {
+            #ui-container {
+                left: 12px;
+                right: 12px;
+            }
+            #controls {
+                right: 14px;
+            }
+            .btn-joystick {
+                width: 76px;
+                height: 76px;
+                font-size: 13px;
+            }
+            #ui-text {
+                font-size: 8px;
+                width: min(260px, calc(100vw - 118px));
+                padding: 5px 6px;
+                line-height: 1.12;
+                border-radius: 6px;
+                box-shadow: 0 8px 20px rgba(0,0,0,0.42);
+            }
+            .hud-main {
+                gap: 4px;
+                margin-bottom: 3px;
+            }
+            .hud-title {
+                font-size: 9px;
+            }
+            .hud-pill {
+                padding: 1px 4px;
+                border-radius: 5px;
+            }
+            .hud-yogurt-panel {
+                grid-template-columns: 46px 1fr;
+                gap: 4px;
+                padding: 4px;
+                border-radius: 6px;
+            }
+            .hud-yogurt-count {
+                min-width: 44px;
+                font-size: 15px;
+            }
+            .hud-yogurt-count small {
+                font-size: 7px;
+            }
+            .hud-meter {
+                height: 5px;
+            }
+            .hud-steps {
+                gap: 3px;
+                margin-top: 4px;
+            }
+            .hud-step {
+                padding: 1px 3px;
+                border-radius: 5px;
+                font-size: 7px;
+            }
+            .hud-goal {
+                margin-top: 4px;
+            }
+            .hud-controls {
+                display: none;
+            }
+        }
+
+        .retro-btn {
+            position: absolute;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            z-index: 100;
+            outline: none;
+            -webkit-tap-highlight-color: transparent; /* Remove blue highlight on mobile */
+            color: transparent; /* Hide text if any is added for accessibility */
+        }
+
+        
+        /* Approximate hitboxes based on the image proportions */
+        .btn-retry {
+            top: 53.5%;
+            left: 14%;
+            width: 72%;
+            height: 9.5%;
+        }
+
+        .btn-follow {
+            top: 65%;
+            left: 11%;
+            width: 78%;
+            height: 9.5%;
+        }
+
+        .btn-x {
+            top: 75.5%;
+            left: 29.5%;
+            width: 15%;
+            height: 12.5%;
+        }
+
+        .btn-insta {
+            top: 75.5%;
+            left: 54%;
+            width: 15%;
+            height: 12.5%;
+        }
+
+        .btn-revenge-back {
+            display: none;
+            position: absolute;
+            top: 140px;
+            right: 20px;
+            background: linear-gradient(135deg, #00d2ff, #0084ff);
+            color: white;
+            border: none;
+            padding: 10px 22px;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 180, 255, 0.4);
+            z-index: 99;
+            pointer-events: auto;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            font-family: 'Outfit', 'DotGothic16', sans-serif;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-revenge-back:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 180, 255, 0.6);
+        }
+
+        .btn-revenge-back:active {
+            transform: translateY(1px) scale(0.95);
+            box-shadow: 0 2px 8px rgba(0, 180, 255, 0.3);
+        }
+
+        #confirm-dialog {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 20;
+            display: none;
+            width: min(500px, calc(100vw - 20px));
+            padding: 20px;
+            border-radius: 12px;
+            background: rgba(14, 25, 32, 0.96);
+            border: 3px solid #ffbc69;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+            backdrop-filter: blur(20px);
+            pointer-events: auto;
+            text-align: center;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            box-sizing: border-box;
+        }
+        .pokedex-top {
+            display: flex;
+            gap: 14px;
+            width: 100%;
+            align-items: stretch;
+        }
+        .pokedex-img-container {
+            background: #fff;
+            border: 3px solid #77f4ff;
+            border-radius: 8px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            width: 170px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.18);
+            box-sizing: border-box;
+        }
+        .pokedex-no {
+            font-size: 11px;
+            font-weight: bold;
+            color: #101a20;
+            margin-bottom: 4px;
+            font-family: 'Outfit', monospace;
+            letter-spacing: 0.5px;
+        }
+        .pokedex-img-container img {
+            width: 150px;
+            height: 175px;
+            object-fit: contain;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.25));
+        }
+        .pokedex-stats {
+            flex: 1;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 6px;
+            background: rgba(255,255,255,0.03);
+            padding: 10px 14px;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .pokedex-name {
+            color: #ffbc69;
+            font-size: 16px;
+            font-weight: 900;
+            border-bottom: 1.5px solid rgba(255,255,255,0.15);
+            padding-bottom: 4px;
+            margin-bottom: 4px;
+        }
+        .pokedex-stat-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: rgba(255,255,255,0.9);
+            font-weight: 800;
+        }
+        .pokedex-stat-row .label {
+            opacity: 0.6;
+        }
+        .pokedex-stat-row .val {
+            color: #77f4ff;
+        }
+        .pokedex-divider {
+            width: 100%;
+            height: 6px;
+            border-top: 2px solid rgba(255,255,255,0.2);
+            border-bottom: 2px solid rgba(255,255,255,0.2);
+            display: flex;
+            justify-content: space-around;
+            margin: 6px 0;
+            box-sizing: border-box;
+        }
+        .pokedex-divider .dot {
+            width: 2px;
+            height: 2px;
+            background: rgba(255,255,255,0.2);
+        }
+        .pokedex-desc {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.45);
+            border: 1.5px solid rgba(255, 216, 122, 0.25);
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 13px;
+            text-align: left;
+            color: #fff6cf;
+            line-height: 1.6;
+            font-family: 'DotGothic16', monospace;
+            white-space: pre-wrap;
+            box-sizing: border-box;
+            min-height: 74px;
+        }
+        .confirm-message {
+            color: #fff;
+            font-size: 12px;
+            font-weight: 900;
+            margin-top: 4px;
+        }
+        .confirm-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            width: 100%;
+        }
+        .confirm-actions button {
+            min-height: 38px;
+            border-radius: 8px;
+            font-weight: 900;
+            font-family: inherit;
+            cursor: pointer;
+            border: none;
+            transition: transform 0.15s ease;
+        }
+        .confirm-actions button:hover {
+            transform: scale(1.03);
+        }
+        .confirm-actions button.primary {
+            background: linear-gradient(135deg, #ffbc69, #ff9f3b);
+            color: #101a20;
+        }
+        .confirm-actions button.secondary {
+            background: rgba(255,255,255,0.08);
+            border: 1.5px solid rgba(255,255,255,0.2);
+            color: #fff;
+        }
+        .confirm-actions button.info {
+            grid-column: span 2;
+            background: rgba(0, 210, 255, 0.12);
+            border: 1.5px solid #00d2ff;
+            color: #00d2ff;
+            margin-top: 2px;
+            min-height: 36px;
+        }
+        .confirm-actions button.info:hover {
+            background: #00d2ff;
+            color: #101a20;
+            box-shadow: 0 0 15px #00d2ff;
+        }
+        @keyframes catalogCardReveal {
+            from {
+                opacity: 0;
+                transform: translateY(18px) scale(0.97);
+                filter: blur(5px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+                filter: blur(0);
+            }
+        }
+        .catalog-card {
+            position: absolute !important;
+            width: 240px;
+            height: 290px;
+            background: rgba(18, 9, 32, 0.96);
+            border-radius: 16px;
+            padding: 14px 10px;
+            box-sizing: border-box;
+            transition: transform 0.45s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.45s ease, border 0.3s ease, box-shadow 0.3s ease;
+            transform-style: preserve-3d;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            justify-content: space-between;
+        }
+        #dark-catalog-track {
+            opacity: 0;
+            transition: opacity 0.5s ease-out;
+            transform-style: preserve-3d;
+        }
+        #dark-catalog-track.revealed {
+            opacity: 1;
+        }
+    
+        /* ===== VIP TICKET STYLES ===== */
+        .ticket-card-top {
+            position: relative;
+            background: linear-gradient(135deg, #131524 0%, #1c1d32 50%, #0e101c 100%);
+            border: 1.5px solid rgba(255, 215, 0, 0.4);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.7), 0 0 25px rgba(255, 215, 0, 0.15);
+            border-radius: 14px;
+            overflow: hidden;
+            margin-bottom: 18px;
+            text-align: left;
+            padding: 16px 18px;
+        }
+        .ticket-card-top::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%; width: 200%; height: 200%;
+            background: linear-gradient(45deg, transparent 30%, rgba(255, 215, 0, 0.12) 45%, rgba(0, 210, 255, 0.15) 50%, rgba(255, 0, 127, 0.12) 55%, transparent 70%);
+            transform: rotate(-25deg);
+            animation: holoShineTop 6s infinite ease-in-out;
+            pointer-events: none;
+        }
+        @keyframes holoShineTop {
+            0% { transform: translateY(-100%) rotate(-25deg); }
+            50% { transform: translateY(100%) rotate(-25deg); }
+            100% { transform: translateY(100%) rotate(-25deg); }
+        }
+        .ticket-notch-l, .ticket-notch-r {
+            position: absolute;
+            width: 18px; height: 18px;
+            background: #0e121c;
+            border-radius: 50%;
+            top: 50%; transform: translateY(-50%);
+            z-index: 10;
+        }
+        .ticket-notch-l { left: -9px; border-right: 1.5px solid rgba(255, 215, 0, 0.4); }
+        .ticket-notch-r { right: -9px; border-left: 1.5px solid rgba(255, 215, 0, 0.4); }
+
+        /* ===== ROUTE MODAL STYLES ===== */
+        .route-modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.88);
+            backdrop-filter: blur(12px);
+            z-index: 99999;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            box-sizing: border-box;
+        }
+        .route-modal-overlay.active {
+            display: flex;
+        }
+        .route-modal-box {
+            background: #090a10;
+            border: 2px solid rgba(255, 30, 80, 0.6);
+            border-radius: 20px;
+            max-width: 540px;
+            width: 100%;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.9), 0 0 40px rgba(255, 30, 80, 0.3);
+            position: relative;
+        }
+        .map-theater-container {
+            position: relative;
+            width: 100%;
+            height: 380px;
+            background: #020305;
+            overflow: hidden;
+        }
+        .map-stage-layer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.8s ease-in-out;
+        }
+        .map-stage-layer.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .map-img-fit {
+            width: 100%; height: 100%;
+            object-fit: contain; object-position: center;
+            display: block;
+        }
+        .red-line-svg {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 20;
+        }
+        .red-laser-path {
+            stroke: #ff1e56; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round;
+            filter: drop-shadow(0 0 8px #ff1e56) drop-shadow(0 0 16px #ff0055);
+            transition: stroke-dashoffset 1.4s ease-out;
+        }
+        .scan-ring {
+            position: absolute;
+            width: 50px; height: 50px;
+            border: 2px solid #ff1e56; border-radius: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            box-shadow: 0 0 20px #ff1e56, inset 0 0 10px #ff1e56;
+            pointer-events: none; z-index: 30; opacity: 0; transition: all 0.4s ease-out;
+        }
+        .scan-ring.active {
+            opacity: 1; transform: translate(-50%, -50%) scale(1);
+            animation: ringPulseTop 1.2s infinite ease-out;
+        }
+        @keyframes ringPulseTop {
+            0% { transform: translate(-50%, -50%) scale(0.9); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
+        }
+        .goal-badge-popup {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: rgba(10, 12, 22, 0.96);
+            border: 2px solid #ff1e56; border-radius: 18px;
+            padding: 16px 22px; text-align: center; z-index: 60;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.95), 0 0 40px rgba(255, 30, 86, 0.6);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .goal-badge-popup.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* ===== GACHA MODAL STYLES ===== */
+        .gacha-modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.88);
+            backdrop-filter: blur(12px);
+            z-index: 99999;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            box-sizing: border-box;
+        }
+        .gacha-modal-overlay.active {
+            display: flex;
+        }
+        .gacha-modal-box {
+            background: radial-gradient(circle at 50% 30%, #1e2238 0%, #0d0e1a 100%);
+            border: 2px solid rgba(0, 210, 255, 0.5);
+            border-radius: 20px;
+            max-width: 440px;
+            width: 100%;
+            padding: 22px 18px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.9), 0 0 35px rgba(0, 210, 255, 0.2);
+            position: relative;
+            text-align: center;
+        }
+        .shake-gacha {
+            animation: gachaShakeTop 0.5s ease-in-out infinite;
+        }
+        @keyframes gachaShakeTop {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            20% { transform: translate(-3px, 2px) rotate(-1deg); }
+            40% { transform: translate(3px, -2px) rotate(1deg); }
+            60% { transform: translate(-2px, -1px) rotate(-0.5deg); }
+            80% { transform: translate(2px, 1px) rotate(0.5deg); }
+        }
+
+    </style>
+</head>
+
+<body>
+    <div id="ui-container">
+        <div id="ui-text">左ドラッグ 移動  右ドラッグ 視点  DASH ダッシュ  作者から逃げろ</div>
+    </div>
+
+    <div id="start-screen" style="display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; background:radial-gradient(circle at center, #141b2b 0%, #080a10 100%);">
+        <div class="title-scene" style="width:min(540px, 100%); display:flex; justify-content:center; align-items:center;">
+            <div class="start-card open-world-card title-content" style="background: rgba(14, 18, 28, 0.94); border: 1.5px solid rgba(0, 210, 255, 0.4); border-radius: 20px; padding: 28px 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(0, 210, 255, 0.12); width:100%;">
+                
+                <!-- Brand Title -->
+                <div style="font-size: 11px; font-weight: 800; letter-spacing: 3px; color: #00d2ff; text-transform: uppercase; margin-bottom: 6px; text-align: center;">
+                    KANAZAWA MOATARO
+                </div>
+                <h1 style="font-size: clamp(26px, 7vw, 40px); margin: 0 0 6px; font-weight: 900; letter-spacing: 1.5px; text-align: center; background: linear-gradient(135deg, #ffffff 40%, #70d6ff 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+                    MOAI ART STUDIO
+                </h1>
+                <div style="font-size: 12px; color: #aaa; margin-bottom: 20px; letter-spacing: 0.5px; text-align: center;">
+                    3Dプリント・モアイ造形＆オリジナル作品
+                </div>
+
+                <!-- HandMade In Japan Fes' 大阪 出店告知 VIPチケット看板 -->
+                <div class="ticket-card-top">
+                    <div class="ticket-notch-l"></div>
+                    <div class="ticket-notch-r"></div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
+                        <div>
+                            <span style="font-size:10px; font-weight:bold; color:#ffbc69; letter-spacing:2px; text-transform:uppercase;">OFFICIAL EXHIBITION PASS</span>
+                            <div style="font-size:clamp(16px, 4.8vw, 22px); font-weight:900; color:#ffd700; text-shadow:0 0 10px rgba(255,215,0,0.4); margin-top:2px;">
+                                HandMade In Japan Fes' 大阪
+                            </div>
+                        </div>
+                        <div style="background:rgba(0,255,170,0.15); border:1px solid #00ffaa; color:#00ffaa; font-size:11px; font-weight:bold; padding:3px 8px; border-radius:20px; white-space:nowrap;">
+                            両日出展
+                        </div>
+                    </div>
+
+                    <!-- 3カラム情報 -->
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:6px; background:rgba(0,0,0,0.45); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:8px 10px; margin-bottom:10px;">
+                        <div style="border-right:1px solid rgba(255,255,255,0.1); padding-right:4px;">
+                            <div style="font-size:9px; color:#aaa; font-weight:bold;">DATE</div>
+                            <div style="font-size:11px; font-weight:bold; color:#fff; margin-top:2px;">12/12(土)-13(日)</div>
+                        </div>
+                        <div style="border-right:1px solid rgba(255,255,255,0.1); padding-right:4px; text-align:center;">
+                            <div style="font-size:9px; color:#aaa; font-weight:bold;">AREA</div>
+                            <div style="font-size:11px; font-weight:bold; color:#00d2ff; margin-top:2px;">インテックス大阪</div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-size:9px; color:#ffd700; font-weight:bold;">BOOTH NO.</div>
+                            <div style="font-size:14px; font-weight:900; color:#ffd700; margin-top:1px;">E-94</div>
+                        </div>
+                    </div>
+
+                    <!-- ガチャ起動ボタンのみ配置（運命のモアイガチャを全面に配置） -->
+                    <div>
+                        <button type="button" onclick="event.stopPropagation(); window.openGachaModal()" style="width:100%; background:linear-gradient(135deg, #ffd700, #ff8c00); color:#000; font-size:13px; font-weight:900; padding:10px 14px; border-radius:10px; border:none; cursor:pointer; box-shadow:0 4px 14px rgba(255,140,0,0.4); display:flex; align-items:center; justify-content:center; gap:8px;">
+                            <span style="font-size:16px;">🎰</span> 運命のモアイガチャを回す！
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SNS Links -->
+                <div style="display: flex; justify-content: center; gap: 24px; margin-bottom: 20px; background: rgba(255,255,255,0.04); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); width: 100%;">
+                    <a href="https://www.instagram.com/moataro_k/" target="_blank" onclick="event.stopPropagation();" style="color: #ff007f; text-decoration: none; font-size: 13px; font-weight: bold; display: inline-flex; align-items: center; gap: 5px;">📸 Instagram</a>
+                    <a href="https://x.com/kanazawamoataro" target="_blank" onclick="event.stopPropagation();" style="color: #1da1f2; text-decoration: none; font-size: 13px; font-weight: bold; display: inline-flex; align-items: center; gap: 5px;">🐦 X (Twitter)</a>
+                </div>
+                
+                <!-- Main Action Buttons (お品書き ＆ 2Dミニゲーム) -->
+                <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; width: 100%;">
+                    <!-- 1. 作品お品書き (メイン) -->
+                    <button type="button" onclick="event.stopPropagation(); location.href='catalog.html?v=osakahmj2026'" style="width: 100%; font-size: 17px; padding: 16px; background: linear-gradient(135deg, #00d2ff, #0077b6); color: #000; font-weight: 900; border-radius: 12px; border: none; cursor: pointer; box-shadow: 0 6px 20px rgba(0,210,255,0.45); transition: transform 0.15s; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        <span>📚</span> 作品お品書き（カタログ）を見る
+                    </button>
+
+                    <!-- 2. 作者を避けろ！2D版 -->
+                    <button type="button" onclick="event.stopPropagation(); location.href='index_2d.html'" style="width: 100%; font-size: 15px; padding: 13px; background: rgba(255, 255, 255, 0.08); color: #fff; font-weight: bold; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.22); cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: background 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        <span>👾</span> ミニゲーム：作者を避けろ！(2D版)
+                    </button>
+                </div>
+
+                <div style="margin-top: 14px; font-size: 11px; color: rgba(255,255,255,0.4); text-align: center;">
+                    © Kanazawa Moataro | All rights reserved.
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="mobile-stick" aria-hidden="true"></div>
+    <div id="controls">
+        <div id="btn-help" class="btn-joystick">HELP</div>
+        <div id="btn-fire" class="btn-joystick">DASH</div>
+    </div>
+
+    <div id="shop-dialog">
+        <div class="shop-header">そこに 3つのモアイ がおるじゃろう！<br>好きなのを 1体 選ぶのじゃ。</div>
+        <div class="shop-actions">
+            <div class="moai-cards-container">
+                <button id="btn-buy-moai-1" class="moai-choice-card" type="button">
+                    <div class="moai-hover-name">おすわりモアイ</div>
+                    <img src="./moai_shot.png" alt="おすわりモアイ">
+                    <div class="moai-card-desc">定番の人気モアイ。丸っこい癒やしフォルム。</div>
+                </button>
+                <button id="btn-buy-moai-2" class="moai-choice-card" type="button">
+                    <div class="moai-hover-name">ルアー立モアイ</div>
+                    <img src="./moai_lure.png" alt="ルアースタンド">
+                    <div class="moai-card-desc">釣りが大好きなマッチョモアイスタンド。</div>
+                </button>
+                <button id="btn-buy-moai-3" class="moai-choice-card" type="button">
+                    <div class="moai-hover-name">メガネ立モアイ</div>
+                    <img src="./moai_glasses.png" alt="メガネスタンド">
+                    <div class="moai-card-desc">知性派なメガネかけマッチョモアイ。</div>
+                </button>
+            </div>
+            <div class="shop-footer">
+                <button id="btn-replay-line" type="button">セリフ再生</button>
+                <button id="btn-view-catalog" class="secondary wide" type="button">作品お品書き</button>
+                <button id="btn-skip-moai" class="secondary" type="button" style="grid-column: span 2;">見送る</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirm-dialog">
+        <!-- Pokedex Upper Section -->
+        <div class="pokedex-top">
+            <div class="pokedex-img-container">
+                <div class="pokedex-no" id="confirm-no">No. 001</div>
+                <img id="confirm-img" src="" alt="Selected Moai">
+            </div>
+            <div class="pokedex-stats">
+                <div class="pokedex-name" id="confirm-title">作品名</div>
+                <div class="pokedex-stat-row">
+                    <span class="label">タイプ１</span>
+                    <span class="val" id="confirm-type1">🪨 いわ</span>
+                </div>
+                <div class="pokedex-stat-row">
+                    <span class="label">タイプ２</span>
+                    <span class="val" id="confirm-type2">💪 まっちょ</span>
+                </div>
+                <div class="pokedex-stat-row">
+                    <span class="label">ぶんるい</span>
+                    <span class="val" id="confirm-category">ぶんるい</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Retro Segment Line -->
+        <div class="pokedex-divider">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+        </div>
+        
+        <!-- Pokedex Description Box -->
+        <div class="pokedex-desc" id="confirm-desc">
+            説明テキスト
+        </div>
+
+        <div class="confirm-message">このモアイを連れていきますか？</div>
+        <div class="confirm-actions">
+            <button id="btn-confirm-yes" type="button" class="primary">はい</button>
+            <button id="btn-confirm-no" type="button" class="secondary">いいえ</button>
+            <button id="btn-confirm-detail" type="button" class="info">📖 作品詳細を見る (Creema)</button>
+        </div>
+    </div>
+
+    <div id="moataro-service-menu" style="display: none; position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 15; box-sizing: border-box; width: 90%; max-width: 320px;">
+        <button id="btn-view-catalog-floating" type="button" style="width: 100%; min-height: 52px; border-radius: 12px; font-size: 16px; font-weight: 900; font-family: inherit; cursor: pointer; background: linear-gradient(135deg, #ffd700, #ff8c00); color: #101a20; border: 2px solid #fff; box-shadow: 0 8px 24px rgba(255,215,0,0.4); transition: transform 0.15s ease;">📚 作品お品書きを見る</button>
+    </div>
+
+    <div id="rival-dialog" style="display: none; position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%); z-index: 25; width: 90%; max-width: 500px; padding: 20px; border-radius: 12px; background: rgba(7, 18, 24, 0.98); border: 3px solid #ff5555; box-shadow: 0 16px 45px rgba(255,55,55,0.45); text-align: left; box-sizing: border-box; cursor: pointer; backdrop-filter: blur(15px); pointer-events: auto;">
+        <div style="color: #ff5555; font-size: 15px; font-weight: 900; margin-bottom: 8px; letter-spacing: 1px; font-family: 'DotGothic16', sans-serif; display: flex; align-items: center; gap: 6px;">
+            <span>🚨</span> 作者たち (ライバル)
+        </div>
+        <div style="color: #fff6cf; font-size: 14.5px; font-weight: 800; line-height: 1.6; font-family: 'DotGothic16', sans-serif; white-space: pre-wrap;">「きみ、いいモアイもってんじゃん、ちょっとみせてよ。」</div>
+        <div style="text-align: right; color: rgba(255,255,255,0.45); font-size: 11px; margin-top: 12px; font-family: 'DotGothic16', sans-serif; font-weight: bold; animation: pulse 1s infinite alternate;">▼ タップして逃げる</div>
+    </div>
+
+    
+
+    <div id="catalog-overlay">
+        <button id="catalog-close" type="button">ゲームに戻る</button>
+        <iframe id="catalog-frame" title="お品書き"></iframe>
+    </div>
+
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+    </script>
+    <script type="module" src="./main.js?v=20260717_npc_v22">
+    // ===== Route Modal Controller =====
+    let topAudioCtx = null;
+    function playTopLaserSound() {
+        try {
+            if (!topAudioCtx) topAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = topAudioCtx.createOscillator();
+            const gain = topAudioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(250, topAudioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1200, topAudioCtx.currentTime + 0.8);
+            gain.gain.setValueAtTime(0.12, topAudioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, topAudioCtx.currentTime + 0.8);
+            osc.connect(gain);
+            gain.connect(topAudioCtx.destination);
+            osc.start();
+            osc.stop(topAudioCtx.currentTime + 0.8);
+        } catch(e) {}
+    }
+    function playTopFanfareSound() {
+        try {
+            if (!topAudioCtx) topAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
+                setTimeout(() => {
+                    const osc = topAudioCtx.createOscillator();
+                    const gain = topAudioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.15, topAudioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, topAudioCtx.currentTime + 0.5);
+                    osc.connect(gain);
+                    gain.connect(topAudioCtx.destination);
+                    osc.start();
+                    osc.stop(topAudioCtx.currentTime + 0.5);
+                }, idx * 100);
+            });
+        } catch(e) {}
+    }
+
+    const TOP_CAPTIONS = {
+        1: "📍 ステージ 1: 会場全体マップ (入場口から西3ホールへ)",
+        2: "📍 ステージ 2: 西4階フロア (エスカレーターから暗いエリア入口へ)",
+        3: "📍 ステージ 3: 暗いエリア詳細 (最奥の角ブース K-271 へ到着！)"
+    };
+
+    window.openRouteModal = function() {
+        const modal = document.getElementById('route-nav-modal');
+        if (modal) {
+            modal.classList.add('active');
+            window.switchNavStage(1);
+        }
+    };
+
+    window.closeRouteModal = function(e) {
+        if (e && e.target && e.target !== e.currentTarget) return;
+        const modal = document.getElementById('route-nav-modal');
+        if (modal) modal.classList.remove('active');
+    };
+
+    window.switchNavStage = function(stageNum) {
+        for (let i = 1; i <= 3; i++) {
+            const tab = document.getElementById('top-tab-stage-' + i);
+            const layer = document.getElementById('top-layer-stage-' + i);
+            if (tab) {
+                tab.style.background = i === stageNum ? '#ff1e56' : 'rgba(255,255,255,0.08)';
+                tab.style.color = i === stageNum ? '#fff' : '#aaa';
+            }
+            if (layer) layer.classList.toggle('active', i === stageNum);
+        }
+
+        const cap = document.getElementById('top-nav-caption');
+        if (cap) cap.textContent = TOP_CAPTIONS[stageNum];
+
+        // Animate Line
+        document.getElementById('top-path-stage-1').style.strokeDashoffset = '400';
+        document.getElementById('top-path-stage-2').style.strokeDashoffset = '600';
+        document.getElementById('top-path-stage-3').style.strokeDashoffset = '900';
+        document.getElementById('top-ring-stage-1').classList.remove('active');
+        document.getElementById('top-ring-stage-2').classList.remove('active');
+        document.getElementById('top-ring-stage-3').classList.remove('active');
+        document.getElementById('top-stage3-goal').classList.remove('show');
+
+        playTopLaserSound();
+
+        setTimeout(() => {
+            if (stageNum === 1) {
+                document.getElementById('top-path-stage-1').style.strokeDashoffset = '0';
+                setTimeout(() => document.getElementById('top-ring-stage-1').classList.add('active'), 800);
+            } else if (stageNum === 2) {
+                document.getElementById('top-path-stage-2').style.strokeDashoffset = '0';
+                setTimeout(() => document.getElementById('top-ring-stage-2').classList.add('active'), 900);
+            } else if (stageNum === 3) {
+                document.getElementById('top-path-stage-3').style.strokeDashoffset = '0';
+                setTimeout(() => {
+                    document.getElementById('top-ring-stage-3').classList.add('active');
+                    playTopFanfareSound();
+                    setTimeout(() => document.getElementById('top-stage3-goal').classList.add('show'), 300);
+                }, 1100);
+            }
+        }, 50);
+    };
+
+    let topTourTimer = null;
+    window.startTopTour = function() {
+        clearTimeout(topTourTimer);
+        window.switchNavStage(1);
+        topTourTimer = setTimeout(() => {
+            window.switchNavStage(2);
+            topTourTimer = setTimeout(() => {
+                window.switchNavStage(3);
+            }, 1800);
+        }, 1500);
+    };
+
+    // ===== Gacha Modal Controller =====
+    const TOP_MOAI_LIST = [
+        { id: "moai_loscut", name: "含み損モアイ", icon: "📉", badge: "話題作", desc: "「相場の急変についていけず、気づけば膨らむ含み損…今夜は一緒に放心しましょう。」" },
+        { id: "moai_highleg", name: "ハイレグモアイ", icon: "👙", badge: "セクシー", desc: "「ハイレグ水着にリュックを背負った謎のセクシーさ。見るだけで元気が出ます。」" },
+        { id: "macho_moai_keyholder", name: "マッチョモアイ", icon: "💪", badge: "気合", desc: "「圧倒的な筋肉でデスクもあなたのモチベーションも力強く支え上げます！」" },
+        { id: "moai_robo_mk2_gray", name: "モアイロボ MARK 2", icon: "🤖", badge: "男のロマン", desc: "「よりヨーグルトを愛し、よりスタイリッシュに進化した近未来メカモアイ！」" },
+        { id: "nitto_osuwari_moai_penstand", name: "肌着おすわりペン立て", icon: "👕", badge: "実用性◎", desc: "「U首、V首、袖付き…なぜ肌着を着ているのかは作者にも分からないが妙に愛おしい。」" }
+    ];
+
+    let currentGachaMoai = null;
+    let isTopSpinning = false;
+
+    window.openGachaModal = function() {
+        const modal = document.getElementById('gacha-dispenser-modal');
+        if (modal) modal.classList.add('active');
+    };
+
+    window.closeGachaModal = function(e) {
+        if (e && e.target && e.target !== e.currentTarget) return;
+        const modal = document.getElementById('gacha-dispenser-modal');
+        if (modal) modal.classList.remove('active');
+    };
+
+    window.spinTopGacha = function() {
+        if (isTopSpinning) return;
+        isTopSpinning = true;
+
+        const idle = document.getElementById('top-gacha-idle');
+        const spinning = document.getElementById('top-gacha-spinning');
+        const result = document.getElementById('top-gacha-result');
+        const actions = document.getElementById('top-gacha-actions');
+        const box = document.getElementById('top-gacha-box');
+        const btn = document.getElementById('btn-top-spin');
+
+        idle.style.display = 'none';
+        result.style.display = 'none';
+        actions.style.display = 'none';
+        spinning.style.display = 'block';
+        box.classList.add('shake-gacha');
+        btn.textContent = "召喚中...";
+
+        let c = 0;
+        const iconEl = document.getElementById('top-spinner-icon');
+        const nameEl = document.getElementById('top-spinner-name');
+
+        const shuffle = setInterval(() => {
+            const m = TOP_MOAI_LIST[c % TOP_MOAI_LIST.length];
+            iconEl.textContent = m.icon;
+            nameEl.textContent = m.name;
+            c++;
+        }, 70);
+
+        setTimeout(() => {
+            clearInterval(shuffle);
+            box.classList.remove('shake-gacha');
+            spinning.style.display = 'none';
+
+            currentGachaMoai = TOP_MOAI_LIST[Math.floor(Math.random() * TOP_MOAI_LIST.length)];
+            document.getElementById('top-result-icon').textContent = currentGachaMoai.icon;
+            document.getElementById('top-result-badge').textContent = currentGachaMoai.badge;
+            document.getElementById('top-result-title').textContent = currentGachaMoai.name;
+            document.getElementById('top-result-desc').textContent = currentGachaMoai.desc;
+
+            result.style.display = 'block';
+            actions.style.display = 'flex';
+            btn.textContent = "もう一回召喚する！";
+            isTopSpinning = false;
+        }, 1400);
+    };
+
+    window.jumpToResultCatalog = function() {
+        if (!currentGachaMoai) return;
+        location.href = 'catalog.html?work=' + encodeURIComponent(currentGachaMoai.id) + '&event=designfesta64';
+    };
+
+</script>
+
+    <!-- ===== ROUTE NAV MODAL ===== -->
+    <div id="route-nav-modal" class="route-modal-overlay" onclick="window.closeRouteModal(event)">
+        <div class="route-modal-box" onclick="event.stopPropagation()">
+            <div style="padding:12px 16px; background:#121422; border-bottom:1px solid rgba(255,255,255,0.1); display:flex; justify-content:space-between; align-items:center;">
+                <div style="font-size:13px; font-weight:bold; color:#ff1e56; display:flex; align-items:center; gap:6px;">
+                    <span>🗺️</span> 会場全体からブースK-271への3段階ズーム案内
+                </div>
+                <button onclick="window.closeRouteModal()" style="background:rgba(255,255,255,0.1); border:none; color:#fff; font-size:18px; width:28px; height:28px; border-radius:50%; cursor:pointer;">&times;</button>
+            </div>
+
+            <!-- ステージ切り替えタブ -->
+            <div style="display:flex; gap:4px; padding:8px 12px; background:#080910; border-bottom:1px solid rgba(255,255,255,0.06);">
+                <button onclick="window.switchNavStage(1)" id="top-tab-stage-1" style="flex:1; padding:6px; border-radius:6px; font-size:11px; font-weight:bold; background:#ff1e56; color:#fff; border:none; cursor:pointer;">① 全体マップ</button>
+                <button onclick="window.switchNavStage(2)" id="top-tab-stage-2" style="flex:1; padding:6px; border-radius:6px; font-size:11px; font-weight:bold; background:rgba(255,255,255,0.08); color:#aaa; border:none; cursor:pointer;">② 西4Fエリア</button>
+                <button onclick="window.switchNavStage(3)" id="top-tab-stage-3" style="flex:1; padding:6px; border-radius:6px; font-size:11px; font-weight:bold; background:rgba(255,255,255,0.08); color:#aaa; border:none; cursor:pointer;">③ 暗いブース K-271</button>
+            </div>
+
+            <!-- マップシアター -->
+            <div class="map-theater-container">
+                <div class="map-stage-layer active" id="top-layer-stage-1">
+                    <img src="images/map_stage1_overall.png" class="map-img-fit" alt="全体マップ">
+                    <svg class="red-line-svg" viewBox="0 0 657 1024" preserveAspectRatio="xMidYMid meet">
+                        <path id="top-path-stage-1" class="red-laser-path" d="M 330,940 Q 250,930 240,860 L 220,830" fill="none" stroke-dasharray="400" stroke-dashoffset="400"/>
+                    </svg>
+                    <div id="top-ring-stage-1" class="scan-ring" style="left: 33.5%; top: 81%;"></div>
+                </div>
+
+                <div class="map-stage-layer" id="top-layer-stage-2">
+                    <img src="images/map_stage2_west4f.png" class="map-img-fit" alt="西4Fフロア図">
+                    <svg class="red-line-svg" viewBox="0 0 1024 719" preserveAspectRatio="xMidYMid meet">
+                        <path id="top-path-stage-2" class="red-laser-path" d="M 680,630 L 530,600 L 400,600 L 300,670" fill="none" stroke-dasharray="600" stroke-dashoffset="600"/>
+                    </svg>
+                    <div id="top-ring-stage-2" class="scan-ring" style="left: 29.3%; top: 93%;"></div>
+                </div>
+
+                <div class="map-stage-layer" id="top-layer-stage-3">
+                    <img src="images/map_stage3_k271.png" class="map-img-fit" alt="暗いエリア詳細マップ">
+                    <svg class="red-line-svg" viewBox="0 0 1024 533" preserveAspectRatio="xMidYMid meet">
+                        <path id="top-path-stage-3" class="red-laser-path" d="M 740,430 L 650,335 L 580,245 L 430,245 L 340,195 L 327,105 L 322,50" fill="none" stroke-dasharray="900" stroke-dashoffset="900"/>
+                    </svg>
+                    <div id="top-ring-stage-3" class="scan-ring" style="left: 31.5%; top: 9.4%;"></div>
+                </div>
+
+                <!-- ゴールバナー -->
+                <div id="top-stage3-goal" class="goal-badge-popup">
+                    <div style="font-size:32px; margin-bottom:4px;">🗿✨</div>
+                    <div style="font-size:11px; font-weight:bold; color:#ff1e56; letter-spacing:1px;">ARRIVED AT BOOTH!</div>
+                    <div style="font-size:20px; font-weight:900; color:#ffd700; margin-top:2px;">西4F 暗いブース K-271</div>
+                    <div style="font-size:11px; color:#ccc; margin-top:4px;">角ブースでお待ちしています！</div>
+                </div>
+
+                <!-- ステージ案内ラベル -->
+                <div id="top-nav-caption" style="position:absolute; top:8px; left:8px; background:rgba(0,0,0,0.75); border:1px solid rgba(255,255,255,0.15); border-radius:6px; padding:4px 8px; font-size:10px; font-weight:bold; color:#ff7799; pointer-events:none;">
+                    📍 ステージ 1: 会場全体マップ (入場口から西3ホールへ)
+                </div>
+            </div>
+
+            <!-- コントロールバー -->
+            <div style="padding:10px 14px; background:#121422; border-top:1px solid rgba(255,255,255,0.1); display:flex; justify-content:space-between; align-items:center;">
+                <button type="button" onclick="window.startTopTour()" style="background:linear-gradient(135deg, #ff1e56, #d80044); color:#fff; font-size:12px; font-weight:bold; padding:8px 16px; border-radius:8px; border:none; cursor:pointer; box-shadow:0 3px 10px rgba(255,30,86,0.4);">
+                    ▶️ 一連のズーム案内を開始！
+                </button>
+                <button type="button" onclick="window.closeRouteModal()" style="background:rgba(255,255,255,0.08); color:#ccc; font-size:12px; padding:8px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.15); cursor:pointer;">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== GACHA MODAL ===== -->
+    <div id="gacha-dispenser-modal" class="gacha-modal-overlay" onclick="window.closeGachaModal(event)">
+        <div class="gacha-modal-box" id="top-gacha-box" onclick="event.stopPropagation()">
+            <button onclick="window.closeGachaModal()" style="position:absolute; top:12px; right:12px; background:rgba(255,255,255,0.1); border:none; color:#fff; font-size:18px; width:28px; height:28px; border-radius:50%; cursor:pointer;">&times;</button>
+            
+            <div style="font-size:10px; color:#00d2ff; font-weight:bold; letter-spacing:2px; background:rgba(0,210,255,0.15); border:1px solid rgba(0,210,255,0.3); padding:2px 8px; border-radius:4px; display:inline-block; margin-bottom:6px;">MOAI FORTUNE DISPENSER</div>
+            <div style="font-size:18px; font-weight:900; color:#fff; margin-bottom:4px;">今のあなたに必要なモアイを召喚</div>
+            <div style="font-size:11px; color:#aaa; margin-bottom:14px;">今日の気分や運命に刺さるモアイが飛び出します！</div>
+
+            <!-- ディスプレイ窓 -->
+            <div style="background:rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.15); border-radius:14px; padding:18px 12px; min-height:140px; display:flex; flex-direction:column; align-items:center; justify-content:center; margin-bottom:14px;">
+                <div id="top-gacha-idle">
+                    <div style="font-size:42px; margin-bottom:6px;">🗿✨</div>
+                    <div style="font-size:13px; font-weight:bold; color:#00d2ff;">ボタンを押してモアイを召喚せよ！</div>
+                </div>
+
+                <div id="top-gacha-spinning" style="display:none;">
+                    <div id="top-spinner-icon" style="font-size:44px; margin-bottom:6px;">🗿</div>
+                    <div id="top-spinner-name" style="font-size:14px; font-weight:bold; color:#fff;">シャッフル中...</div>
+                </div>
+
+                <div id="top-gacha-result" style="display:none;">
+                    <div id="top-result-icon" style="font-size:44px; margin-bottom:2px;">📉</div>
+                    <div id="top-result-badge" style="font-size:9px; background:#ffd700; color:#000; font-weight:900; padding:1px 6px; border-radius:10px; display:inline-block; margin-bottom:4px;">話題作</div>
+                    <div id="top-result-title" style="font-size:18px; font-weight:900; color:#ffd700;">含み損モアイ</div>
+                    <div id="top-result-desc" style="font-size:11px; color:#ddd; margin-top:6px; background:rgba(255,255,255,0.06); padding:6px 10px; border-radius:8px; line-height:1.4;">「相場の急変についていけず、気づけば膨らむ含み損…今夜は一緒に放心しましょう。」</div>
+                </div>
+            </div>
+
+            <button id="btn-top-spin" type="button" onclick="window.spinTopGacha()" style="width:100%; background:linear-gradient(135deg, #ffd700, #ff8c00); color:#000; font-size:15px; font-weight:900; padding:12px; border-radius:10px; border:none; cursor:pointer; box-shadow:0 4px 15px rgba(255,140,0,0.5); letter-spacing:1px; margin-bottom:8px;">
+                ⚡ モアイを召喚する！ ⚡
+            </button>
+
+            <div id="top-gacha-actions" style="display:none; gap:8px;">
+                <button type="button" onclick="window.jumpToResultCatalog()" style="flex:1; background:#00d2ff; color:#000; font-size:12px; font-weight:bold; padding:8px; border-radius:8px; border:none; cursor:pointer;">
+                    📚 お品書きで見る
+                </button>
+                <button type="button" onclick="window.spinTopGacha()" style="flex:1; background:rgba(255,255,255,0.1); color:#fff; font-size:12px; font-weight:bold; padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.2); cursor:pointer;">
+                    🔄 もう一度引く
+                </button>
+            </div>
+        </div>
+    </div>
+
+</body>
+
+</html>

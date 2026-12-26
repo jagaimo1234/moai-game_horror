@@ -1,0 +1,44 @@
+# Heavy binary and 3D assets not needed for web pages
+*.glb
+*.fbx
+*.psd
+*.tmp
+.tmp.driveupload/
+
+# Temporary scratch and build scripts
+scratch/
+temp_check.mjs
+temp_check.js
+
+# Private sales data & import scripts (keep local only, never publish to public GitHub Pages)
+legacy_sales_archive.json
+missing_works_review.html
+missing_works_gallery/
+firestore.rules
+*.gdoc
+*.gsheet
+*.gvid
+*.gslides
+scripts/append_2024_events.py
+scripts/build_legacy_archive.py
+scripts/df62_data.py
+scripts/integrate_hmj2024.py
+scripts/integrate_minne_gmail.py
+scripts/integrate_other_ec.py
+scripts/taipei2025_data.py
+
+# OS temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Private sales archive and offline imports: never commit or publish
+/legacy_sales_archive.json
+/private-data/
+/scripts/append_2024_events.py
+/scripts/df62_data.py
+/scripts/integrate_hmj2024.py
+/scripts/integrate_minne_gmail.py
+/scripts/integrate_other_ec.py
+/scripts/taipei2025_data.py
+/scripts/build_legacy_archive.py

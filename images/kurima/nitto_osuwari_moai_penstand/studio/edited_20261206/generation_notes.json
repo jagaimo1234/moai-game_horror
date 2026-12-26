@@ -1,0 +1,16 @@
+{
+  "tool": "built-in image_gen",
+  "prompts": {
+    "A": "Edit target: the single supplied original photograph. Create ONE finished product photograph, portrait aspect ratio 4:5. Preserve the exact photographed Moai pen stand's silhouette, expression, angle, proportions, gray rough stone-like texture and visible 3D print layers, black ribbed knitted sweater, red heart, hands and feet. Preserve all inserted pens/tools exactly in their positions. Do not redesign, smooth, recolor or invent details. Remove the surrounding background, human hand if present, desk, tile display base, computers and mug. Place the complete original pen stand naturally on a seamless solid pale blue #F0F8FF background and floor with NO gradient or texture, only a natural soft contact shadow. Soft upper-left studio light, neutral white balance, moderate contrast. Full object and pens visible with comfortable margins. No text or collage. Maximize faithful preservation of original subject pixels.",
+    "B2": "Edit target: single supplied original photograph. Create ONE photorealistic edited lifestyle product photograph, vertical 4:5. Keep the original Moai pen stand's position, viewing angle, silhouette, proportions, facial expression, all parts, rough gray stone texture and visible print layers, black ribbed sweater and red heart exactly faithful. Keep inserted pens/tools and their arrangement. Preserve the major surrounding objects' roles and approximate relative positions: desk, monitor/laptop and mug where visible, original tile beneath stand where visible. If held in a hand keep the hand holding it naturally, preserving the product pose. Reconstruct only surroundings as a tidy realistic ordinary Japanese home workspace, clean wooden desk, simple neutral background, same approximate composition. No luxurious showroom, no extra functionality or decorative clutter. Neutral soft daylight, reduce orange/blue casts, moderate contrast. Product is the focus, preserve details rather than repainting. No added text, no collage."
+  },
+  "sources": [
+    "151747_003",
+    "151805_004",
+    "151818_005",
+    "151829_006",
+    "151852_007",
+    "151900_008"
+  ],
+  "quality": "Review drafts. AI regeneration changes fine texture, shape and screen text; not pixel-preserving cutout compositing. Solid background exact hex not verified. Originals unchanged."
+}
